@@ -4,6 +4,10 @@ All notable changes to GrubDrops.
 
 ## [Unreleased]
 
+### Added
+
+- **Hide games from Discover (#102).** Each game card on Discover has a Hide button, on the Live and Upcoming tabs. A hidden game is saved on the server (KV keys `discover_hidden:<slug>`), so it stays hidden after a restart and on every device, and it is hidden on Twitch and Kick alike. A "Show hidden (N)" switch brings hidden games back, dimmed, each with an Unhide button. `GET /api/discover` gains `hidden`; new `POST /api/discover/hide` and `/api/discover/unhide` take `{key, name}`.
+
 ## [2.4.1] — 2026-11-24
 
 ### Added

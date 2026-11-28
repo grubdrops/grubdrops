@@ -1,6 +1,8 @@
 package api
 
 import (
+	"cmp"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"sort"
@@ -14,6 +16,7 @@ import (
 	"github.com/grubdrops/grubdrops/internal/gameslug"
 	"github.com/grubdrops/grubdrops/internal/platform"
 	"github.com/grubdrops/grubdrops/internal/platform/twitch"
+	"github.com/grubdrops/grubdrops/internal/store"
 )
 
 type discoverRewardJSON struct {
@@ -54,11 +57,45 @@ type discoverJSON struct {
 	// Upcoming lists campaigns not started yet, soonest first. Each moves to
 	// Campaigns once its start passes, with no refetch.
 	Upcoming []discoverCampaignJSON `json:"upcoming"`
+	// Hidden lists the games the user hid from Discover, by group key. The
+	// SPA filters them out; the campaigns above still include them.
+	Hidden []store.HiddenGame `json:"hidden"`
 }
 
 func (s *server) routesDiscover(r chi.Router) {
 	r.Get("/discover", func(w http.ResponseWriter, r *http.Request) { s.serveDiscover(w, r, false) })
 	r.Post("/discover/refresh", func(w http.ResponseWriter, r *http.Request) { s.serveDiscover(w, r, true) })
+	r.Post("/discover/hide", s.postDiscoverHidden(true))
+	r.Post("/discover/unhide", s.postDiscoverHidden(false))
+}
+
+// maxHiddenLen bounds a hidden game's key and name, in bytes.
+const maxHiddenLen = 200
+
+// postDiscoverHidden hides a game from Discover, or with hide false shows it
+// again: body {"key":"…","name":"…"}, key being the SPA's group key (the
+// game slug). 204 on success; unhiding a game that is not hidden is a no-op.
+func (s *server) postDiscoverHidden(hide bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Key  string `json:"key"`
+			Name string `json:"name"`
+		}
+		if !readJSON(w, r, &body) {
+			return
+		}
+		body.Key, body.Name = strings.TrimSpace(body.Key), strings.TrimSpace(body.Name)
+		if body.Key == "" || len(body.Key) > maxHiddenLen || len(body.Name) > maxHiddenLen {
+			writeErr(w, http.StatusBadRequest, "bad_request")
+			return
+		}
+		if err := store.SetDiscoverHidden(r.Context(), s.d.Q, body.Key, cmp.Or(body.Name, body.Key), hide); err != nil {
+			slog.Warn("api: save discover hidden game failed", "kind", "error", "key", body.Key, "err", err)
+			writeErr(w, http.StatusInternalServerError, "internal")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
 }
 
 func (s *server) serveDiscover(w http.ResponseWriter, r *http.Request, refresh bool) {
@@ -67,7 +104,13 @@ func (s *server) serveDiscover(w http.ResponseWriter, r *http.Request, refresh b
 		return
 	}
 	snap := s.d.Discover.Get(r.Context(), refresh)
-	writeJSON(w, http.StatusOK, discoverView(snap, s.d.Discover, s.chosenTwitchArt(r), time.Now()))
+	out := discoverView(snap, s.d.Discover, s.chosenTwitchArt(r), time.Now())
+	if hidden, err := store.ListDiscoverHidden(r.Context(), s.d.Q); err == nil {
+		out.Hidden = hidden
+	} else {
+		slog.Warn("api: list discover hidden games failed", "kind", "error", "err", err)
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // chosenTwitchArt maps each chosen game with a known Twitch id, by
@@ -99,6 +142,7 @@ func discoverView(snap discover.Snapshot, svc *discover.Service, chosenArt map[s
 		Platforms:     make(map[string]discoverPlatformJSON, len(snap.Results)),
 		Campaigns:     []discoverCampaignJSON{},
 		Upcoming:      []discoverCampaignJSON{},
+		Hidden:        []store.HiddenGame{},
 	}
 	for name, res := range snap.Results {
 		p := discoverPlatformJSON{OK: res.Err == nil, Error: discover.ErrCode(res.Err)}

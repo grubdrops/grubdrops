@@ -195,3 +195,23 @@ describe('groupUpcoming', () => {
 		expect(groups[0].platforms).toEqual(['kick', 'twitch']);
 	});
 });
+
+describe('filterGroups hidden', () => {
+	const groups = groupByGame([camp({ id: 'a', game: 'Apex Legends' }), camp({ id: 'r', game: 'Rust' })], []);
+	const f = { q: '', platform: 'all' as const, hideAdded: false };
+
+	it('drops hidden games by group key', () => {
+		const out = filterGroups(groups, { ...f, hidden: new Set(['rust']) });
+		expect(out.map((g) => g.key)).toEqual(['apex-legends']);
+	});
+
+	it('keeps them when showHidden is on', () => {
+		const out = filterGroups(groups, { ...f, hidden: new Set(['rust']), showHidden: true });
+		expect(out.map((g) => g.key)).toEqual(['apex-legends', 'rust']);
+	});
+
+	it('hides a game on every platform', () => {
+		const both = groupByGame([camp({ id: 't', game: 'Rust' }), camp({ id: 'k', game: 'Rust', platform: 'kick' })], []);
+		expect(filterGroups(both, { ...f, hidden: new Set(['rust']) })).toEqual([]);
+	});
+});

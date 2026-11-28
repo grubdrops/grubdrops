@@ -91,6 +91,9 @@ export interface DiscoverFilter {
 	q: string;
 	platform: 'all' | Platform;
 	hideAdded: boolean;
+	/** Group keys hidden from Discover; dropped unless showHidden. */
+	hidden?: ReadonlySet<string>;
+	showHidden?: boolean;
 }
 
 /**
@@ -102,6 +105,7 @@ export function filterGroups(groups: DiscoverGroup[], f: DiscoverFilter): Discov
 	const out: DiscoverGroup[] = [];
 	for (const g of groups) {
 		if (f.hideAdded && g.added) continue;
+		if (!f.showHidden && f.hidden?.has(g.key)) continue;
 		let camps = f.platform === 'all' ? g.campaigns : g.campaigns.filter((c) => c.platform === f.platform);
 		if (q && !normName(g.name).includes(q)) {
 			camps = camps.filter(
