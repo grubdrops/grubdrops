@@ -230,6 +230,13 @@ export interface DiscoverResp {
 	campaigns: DiscoverCampaign[];
 	/** Campaigns not started yet, soonest first. */
 	upcoming?: DiscoverCampaign[];
+	/** Games hidden from Discover, by group key (the game slug), A to Z. */
+	hidden?: HiddenGame[];
+}
+
+export interface HiddenGame {
+	key: string;
+	name: string;
 }
 
 export interface SearchHit {

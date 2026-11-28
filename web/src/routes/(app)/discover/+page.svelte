@@ -2,7 +2,7 @@
 	import { untrack } from 'svelte';
 	import { replaceState } from '$app/navigation';
 	import { api } from '$lib/app';
-	import type { DiscoverCampaign, DiscoverResp, Platform } from '$lib/api/types';
+	import type { DiscoverCampaign, DiscoverResp, HiddenGame, Platform } from '$lib/api/types';
 	import BoxArt from '$lib/components/BoxArt.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import PageHead from '$lib/components/PageHead.svelte';
@@ -33,6 +33,8 @@
 	let sort = $state<DiscoverSort>('name');
 	let adding = $state<string | null>(null);
 	let addFailed = $state<string | null>(null);
+	let showHidden = $state(false);
+	let hideFailed = $state<string | null>(null);
 
 	// The tab rides the URL hash, so a reload or a shared link keeps it.
 	type Tab = 'live' | 'upcoming';
@@ -47,7 +49,9 @@
 	const liveGroups = $derived(groupByGame(split.live, chosen));
 	const upGroups = $derived(groupUpcoming(split.upcoming, chosen));
 	const groups = $derived(tab === 'upcoming' ? upGroups : liveGroups);
-	const filtered = $derived(filterGroups(groups, { q, platform, hideAdded }));
+	const hidden = $derived(data?.hidden ?? []);
+	const hiddenKeys = $derived(new Set(hidden.map((h) => h.key)));
+	const filtered = $derived(filterGroups(groups, { q, platform, hideAdded, hidden: hiddenKeys, showHidden }));
 	const shown = $derived(tab === 'upcoming' ? filtered : sortGroups(filtered, sort));
 	const head = $derived(
 		data ? (tab === 'upcoming' ? tn('discover.head_upcoming', upGroups.length) : tn('discover.head', liveGroups.length)) : undefined
@@ -103,6 +107,23 @@
 			live.games = await api.games();
 		} catch {
 			/* the games event refetches */
+		}
+	}
+
+	/** Hides or shows a game. The list updates at once and rolls back on failure. */
+	async function setHidden(g: HiddenGame, hide: boolean): Promise<void> {
+		if (!data) return;
+		const before = data.hidden ?? [];
+		hideFailed = null;
+		data.hidden = hide
+			? [...before.filter((h) => h.key !== g.key), g].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+			: before.filter((h) => h.key !== g.key);
+		if (!hide && data.hidden.length === 0) showHidden = false;
+		try {
+			await api.setDiscoverHidden(g, hide);
+		} catch {
+			if (data) data.hidden = before;
+			hideFailed = g.key;
 		}
 	}
 
@@ -211,6 +232,12 @@
 				<input type="checkbox" bind:checked={hideAdded} />
 				<span>{t('discover.hide_added')}</span>
 			</label>
+			{#if hidden.length > 0}
+				<label class="toggle">
+					<input type="checkbox" bind:checked={showHidden} />
+					<span>{t('discover.show_hidden', { n: hidden.length })}</span>
+				</label>
+			{/if}
 		</div>
 
 		{#if shown.length === 0}
@@ -220,7 +247,8 @@
 		{/if}
 		<div class="list">
 			{#each shown as g (g.key)}
-				<article class="game">
+				{@const isHidden = hiddenKeys.has(g.key)}
+				<article class="game" class:hidden={isHidden}>
 					<div class="artw"><BoxArt src={g.box_art_url || null} name={g.name} size="lg" /></div>
 					<div class="body">
 						<div class="status">
@@ -232,8 +260,22 @@
 								disabled={g.added || adding !== null}
 								onclick={() => add(g.name)}>{g.added ? t('discover.added') : t('discover.add')}</button
 							>
+							{#if isHidden}
+								<button type="button" class="hide-btn" onclick={() => setHidden(g, false)}
+									><Icon name="eye" size={14} />{t('discover.unhide')}</button
+								>
+							{:else}
+								<button
+									type="button"
+									class="hide-btn"
+									title={t('discover.hide_title', { game: g.name })}
+									aria-label={t('discover.hide_title', { game: g.name })}
+									onclick={() => setHidden(g, true)}><Icon name="eye-off" size={14} />{t('discover.hide')}</button
+								>
+							{/if}
 						</div>
 						{#if addFailed === g.name}<p class="err" role="alert">{t('discover.add_failed', { game: g.name })}</p>{/if}
+						{#if hideFailed === g.key}<p class="err" role="alert">{t('discover.hidden_failed', { game: g.name })}</p>{/if}
 						<ul class="camps">
 							{#each g.campaigns as c (`${c.platform}/${c.id}`)}
 								{@const href = linkHref(c.link_url)}
@@ -515,6 +557,33 @@
 		background: none;
 		border-color: transparent;
 		cursor: default;
+	}
+	.hide-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		font-size: 12.5px;
+		font-weight: 500;
+		padding: 4px 8px;
+		border-radius: 6px;
+		border: 1px solid transparent;
+		background: none;
+		color: var(--t3);
+		cursor: pointer;
+		white-space: nowrap;
+	}
+	.hide-btn:hover {
+		color: var(--text);
+		border-color: var(--border);
+	}
+	.hide-btn:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	.game.hidden .artw,
+	.game.hidden .gname,
+	.game.hidden .camps {
+		opacity: 0.5;
 	}
 	.camps,
 	.rewards {

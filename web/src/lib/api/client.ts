@@ -12,6 +12,7 @@ import type {
 	DeviceStart,
 	DeviceStatus,
 	DiscoverResp,
+	HiddenGame,
 	ForceChannel,
 	ForceChannelPut,
 	GamesResp,
@@ -83,6 +84,8 @@ export interface Api {
 	searchGames(q: string): Promise<SearchHit[]>;
 	/** refresh bypasses the server cache, at most once a minute. */
 	discover(refresh?: boolean): Promise<DiscoverResp>;
+	/** Hides a game from Discover on every device, or with hidden false shows it again. */
+	setDiscoverHidden(g: HiddenGame, hidden: boolean): Promise<void>;
 	claims(q: ClaimsQuery): Promise<ClaimsResp>;
 	/** Every drop of one campaign with each account's state; 404 when unknown. */
 	campaign(platform: Platform, id: string): Promise<CampaignDetail>;
@@ -262,6 +265,8 @@ export function createClient(opts: ClientOpts): Api {
 		setGames: (ids) => send('PUT', '/api/games', { ids }) as Promise<{ applies_in_s: number }>,
 		searchGames: (q) => get(`/api/games/search?q=${enc(q)}`),
 		discover: (refresh) => (refresh ? post('/api/discover/refresh') : get('/api/discover')),
+		setDiscoverHidden: (g, hidden) =>
+			post(hidden ? '/api/discover/hide' : '/api/discover/unhide', { key: g.key, name: g.name }),
 		claims(q) {
 			const p = new URLSearchParams();
 			if (q.game) p.set('game', q.game);

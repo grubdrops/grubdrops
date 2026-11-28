@@ -284,3 +284,33 @@ func TestCampaignUpcoming_NoStartUsesStatus(t *testing.T) {
 	assert.False(t, campaignUpcoming(platform.Campaign{Status: "active"}, now))
 	assert.False(t, campaignUpcoming(platform.Campaign{Status: "upcoming", StartsAt: now.Add(-time.Second)}, now), "start passed")
 }
+
+func TestDiscover_HideAndUnhide(t *testing.T) {
+	svc := discover.New(discover.Source{Platform: "kick", Timeout: time.Second, Fetch: fixed(nil, nil)})
+	e := newDiscoverEnv(t, svc)
+	hidden := func() []store.HiddenGame {
+		t.Helper()
+		_, b := e.do("GET", "/api/discover", "", nil)
+		var got discoverJSON
+		require.NoError(t, json.Unmarshal(b, &got))
+		return got.Hidden
+	}
+	assert.Equal(t, []store.HiddenGame{}, hidden(), "none hidden yet, as an empty list")
+
+	resp, _ := e.do("POST", "/api/discover/hide", e.csrf, map[string]string{"key": "rust", "name": "Rust"})
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	resp, _ = e.do("POST", "/api/discover/hide", e.csrf, map[string]string{"key": "apex-legends", "name": "Apex Legends"})
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	assert.Equal(t, []store.HiddenGame{{Key: "apex-legends", Name: "Apex Legends"}, {Key: "rust", Name: "Rust"}}, hidden(), "A to Z")
+
+	resp, _ = e.do("POST", "/api/discover/unhide", e.csrf, map[string]string{"key": "rust"})
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	resp, _ = e.do("POST", "/api/discover/unhide", e.csrf, map[string]string{"key": "rust"})
+	require.Equal(t, http.StatusNoContent, resp.StatusCode, "unhiding twice is a no-op")
+	assert.Equal(t, []store.HiddenGame{{Key: "apex-legends", Name: "Apex Legends"}}, hidden())
+
+	resp, _ = e.do("POST", "/api/discover/hide", e.csrf, map[string]string{"key": " ", "name": "x"})
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode, "empty key")
+	resp, _ = e.do("POST", "/api/discover/hide", "", map[string]string{"key": "rust", "name": "Rust"})
+	assert.Equal(t, http.StatusForbidden, resp.StatusCode, "csrf required")
+}
