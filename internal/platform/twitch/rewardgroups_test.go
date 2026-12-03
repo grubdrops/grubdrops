@@ -141,6 +141,18 @@ func TestMergeShared_SkipsRepeatKind(t *testing.T) {
 	assert.Empty(t, mergeShared(nil, []platform.Campaign{c}, nil, time.Now()))
 }
 
+// liveRewardFixture serves the reward-campaign fixture with its end moved a
+// month past now, so tests that read campaigns against the wall clock keep
+// seeing it active.
+func liveRewardFixture(t *testing.T) []byte {
+	t.Helper()
+	raw := loadFixture(t, "channel_drop_campaigns.json")
+	const end = `"endAt": "2026-12-01T07:59:59Z"`
+	require.True(t, bytes.Contains(raw, []byte(end)), "fixture endAt changed; update liveRewardFixture")
+	live := `"endAt": "` + time.Now().Add(30*24*time.Hour).UTC().Format(time.RFC3339) + `"`
+	return bytes.Replace(raw, []byte(end), []byte(live), 1)
+}
+
 // rgServer answers the reward group flow. progress is the body for the
 // progress query.
 func rgServer(t *testing.T, progress string, progressCalls, claimCalls *atomic.Int32) *httptest.Server {
@@ -157,7 +169,7 @@ func rgServer(t *testing.T, progress string, progressCalls, claimCalls *atomic.I
 		case OpGameDirectory.Name:
 			_, _ = w.Write([]byte(`{"data":{"game":{"streams":{"edges":[{"node":{"id":"s1","viewersCount":9,"broadcaster":{"id":"90075649","login":"gta"},"game":{"id":"1867279146","displayName":"Grand Theft Auto VI"}}}]}}}}`))
 		case "ChannelDropsCampaigns":
-			_, _ = w.Write(loadFixture(t, "channel_drop_campaigns.json"))
+			_, _ = w.Write(liveRewardFixture(t))
 		case "DropChannelCampaignsProgress":
 			progressCalls.Add(1)
 			_, _ = w.Write([]byte(progress))
