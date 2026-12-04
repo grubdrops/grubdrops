@@ -1,4 +1,5 @@
 import type {
+	AccountSubs,
 	Account,
 	AccountAuth,
 	AccountGame,
@@ -109,6 +110,11 @@ export interface Api {
 	points(): Promise<PointsResp>;
 	/** Reads every balance now; new ones arrive as a points event. 429 with retry_after_sec inside the cooldown. */
 	refreshPoints(): Promise<void>;
+	/** Every Twitch and Kick account's subscriptions, follow sync and Prime renewal. */
+	subscriptions(refresh?: boolean): Promise<{ accounts: AccountSubs[] }>;
+	setSyncFollows(id: string, on: boolean): Promise<void>;
+	/** Channel the Prime credit renews; '' turns it off. 400 bad_channel for a bad name. */
+	setPrimeChannel(id: string, channel: string): Promise<void>;
 	/** Twitch reward codes still to redeem, newest first. */
 	rewardCodes(): Promise<{ codes: RewardCode[] }>;
 	/** Hides a code and stops its reminder. */
@@ -297,6 +303,10 @@ export function createClient(opts: ClientOpts): Api {
 			send('PUT', `/api/accounts/${enc(id)}/points-mode`, { points_mode: mode }) as Promise<void>,
 		points: () => get('/api/points'),
 		refreshPoints: () => post('/api/points/refresh'),
+		subscriptions: (refresh) => get(refresh ? '/api/subscriptions?refresh=1' : '/api/subscriptions'),
+		setSyncFollows: (id, on) => send('PUT', `/api/accounts/${enc(id)}/sync-follows`, { on }) as Promise<void>,
+		setPrimeChannel: (id, channel) =>
+			send('PUT', `/api/accounts/${enc(id)}/prime-channel`, { channel }) as Promise<void>,
 		rewardCodes: () => get('/api/reward-codes'),
 		setRewardCode: (id, state) => send('PUT', `/api/reward-codes/${id}`, { state }) as Promise<void>,
 		needsLink: () => get('/api/needs-link'),

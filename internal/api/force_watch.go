@@ -130,7 +130,14 @@ func (s *server) putForceWatch(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	ctx := r.Context()
-	if err := s.d.ForceWatch.Set(ctx, list); err != nil {
+	s.d.ForceWatch.Edit.Lock()
+	before, _ := s.d.ForceWatch.List(ctx)
+	err := s.d.ForceWatch.Set(ctx, list)
+	if err == nil && s.d.Subs != nil && before != nil {
+		s.d.Subs.ForceEdited(ctx, before, list)
+	}
+	s.d.ForceWatch.Edit.Unlock()
+	if err != nil {
 		if errors.Is(err, store.ErrForceInvalid) {
 			writeErr(w, http.StatusBadRequest, "bad_request")
 			return
