@@ -943,5 +943,18 @@
   "oidc.full_guide": "Tam rehber",
   "settings.oidc_off": "OIDC etkin değil",
   "settings.expand_advanced": "Gelişmiş ayarları aç",
-  "settings.expand_advanced_sub": "Tüm Gelişmiş bölümleri açık tutar, Ctrl+F hepsini bulur. Yalnızca bu tarayıcıda."
+  "settings.expand_advanced_sub": "Tüm Gelişmiş bölümleri açık tutar, Ctrl+F hepsini bulur. Yalnızca bu tarayıcıda.",
+  "accounts.games_mode": "Oyun listesi",
+  "accounts.games_mode_own": "Kendi listesi",
+  "accounts.games_mode_except": "Ortak liste, şunlar hariç…",
+  "accounts.games_except_sub": "Ortak listeyi kendi sırasıyla, Atlandı olarak işaretlenen oyunlar olmadan madenler. Ortak listeye sonradan eklenen oyunlar bu hesaba da gelir.",
+  "accounts.games_except_empty": "Ortak liste boş.",
+  "accounts.games_included": "Madenleniyor",
+  "accounts.games_excluded": "Atlandı",
+  "accounts.games_copy_shared": "Ortak listeyi kopyala",
+  "accounts.games_clear": "Tümünü temizle",
+  "accounts.games_prefilled": "Ortak listeden kopyalandı. Korumak için kaydet.",
+  "accounts.games_save_n": "Kaydet ({n})",
+  "games.except_count.one": "Ortak liste eksi {n} oyun",
+  "games.except_count.other": "Ortak liste eksi {n} oyun"
 }

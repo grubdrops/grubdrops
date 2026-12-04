@@ -943,5 +943,18 @@
   "oidc.full_guide": "Guía completa",
   "settings.oidc_off": "OIDC no activado",
   "settings.expand_advanced": "Desplegar ajustes avanzados",
-  "settings.expand_advanced_sub": "Mantiene abiertas todas las secciones Avanzado para que Ctrl+F las encuentre. Solo en este navegador."
+  "settings.expand_advanced_sub": "Mantiene abiertas todas las secciones Avanzado para que Ctrl+F las encuentre. Solo en este navegador.",
+  "accounts.games_mode": "Lista de juegos",
+  "accounts.games_mode_own": "Lista propia",
+  "accounts.games_mode_except": "Lista compartida, excepto…",
+  "accounts.games_except_sub": "Mina la lista compartida en su orden, sin los juegos marcados como Omitido. Los juegos que se añadan después a la lista compartida también llegan a esta cuenta.",
+  "accounts.games_except_empty": "La lista compartida está vacía.",
+  "accounts.games_included": "Se mina",
+  "accounts.games_excluded": "Omitido",
+  "accounts.games_copy_shared": "Copiar la lista compartida",
+  "accounts.games_clear": "Vaciar",
+  "accounts.games_prefilled": "Copiada de la lista compartida. Guarda para conservarla.",
+  "accounts.games_save_n": "Guardar ({n})",
+  "games.except_count.one": "Lista compartida menos {n} juego",
+  "games.except_count.other": "Lista compartida menos {n} juegos"
 }

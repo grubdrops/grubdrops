@@ -45,3 +45,19 @@ func TestAccountGames_SetFlagAndList(t *testing.T) {
 	got, _ = ag.List(ctx, "a1")
 	require.Len(t, got, 2)
 }
+
+func TestExcept(t *testing.T) {
+	shared := []ChosenGame{{ID: "a"}, {ID: "b"}, {ID: "c"}}
+	got := Except(shared, []ChosenGame{{ID: "b"}, {ID: "zz"}})
+	require.Equal(t, []ChosenGame{{ID: "a"}, {ID: "c"}}, got)
+}
+
+func TestGamesModeNames(t *testing.T) {
+	for _, m := range []GamesMode{GamesShared, GamesOwn, GamesExcept} {
+		back, ok := ParseGamesMode(m.String())
+		require.True(t, ok)
+		require.Equal(t, m, back)
+	}
+	_, ok := ParseGamesMode("x")
+	require.False(t, ok)
+}

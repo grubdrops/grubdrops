@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { gamesMode } from '$lib/account-games';
 	import type { Account, Runner } from '$lib/api/types';
 	import { fieldKey, mineBlock, nextDrop } from '$lib/account-panel';
 	import { t, tn } from '$lib/i18n/index.svelte';
@@ -29,7 +30,7 @@
 
 	// Turning the list on opens the editor; only its Save keeps it on.
 	function toggleOwn(): void {
-		if (a.own_games) void act.ownOff(a);
+		if (gamesMode(a) !== 'shared') void act.ownOff(a);
 		else edit();
 	}
 </script>
@@ -54,9 +55,12 @@
 	<div class="opt">
 		<div class="lbl">
 			<b id="og-{a.id}">{t('accounts.games_own_on')}<SaveMark mark={act.marks[fieldKey(a.id, 'own')]} /></b>
-			{#if a.own_games}
+			{#if gamesMode(a) !== 'shared'}
 				<small
-					>{tn('games.own_count', a.own_game_count)} ·
+					>{#if gamesMode(a) === 'except'}{tn('games.except_count', a.own_game_count)}{:else}{tn(
+							'games.own_count',
+							a.own_game_count
+						)}{/if} ·
 					<button type="button" class="lnk" onclick={edit}>{t('games.edit_list')}</button></small
 				>
 			{:else}
@@ -67,7 +71,7 @@
 			type="button"
 			class="sw"
 			role="switch"
-			aria-checked={a.own_games || editing}
+			aria-checked={gamesMode(a) !== 'shared' || editing}
 			aria-labelledby="og-{a.id}"
 			disabled={act.marks[fieldKey(a.id, 'own')] === 'wait'}
 			onclick={toggleOwn}

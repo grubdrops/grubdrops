@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addGame, sameList, startList } from './account-games';
+import { addGame, exceptView, gamesMode, listMode, sameList, startList, toggleExcluded } from './account-games';
 
 describe('startList', () => {
 	it('keeps a stored own list', () => {
@@ -30,5 +30,34 @@ describe('sameList', () => {
 		expect(sameList(a, [{ id: 'g1', name: 'One' }, { id: '', name: 'two' }])).toBe(true);
 		expect(sameList(a, [a[1], a[0]])).toBe(false);
 		expect(sameList(a, a.slice(0, 1))).toBe(false);
+	});
+});
+
+describe('except mode helpers', () => {
+	it('gamesMode falls back to own_games', () => {
+		expect(gamesMode({ own_games: true })).toBe('own');
+		expect(gamesMode({ own_games: false })).toBe('shared');
+		expect(gamesMode({ own_games: false, games_mode: 'except' })).toBe('except');
+	});
+	it('listMode falls back to own', () => {
+		expect(listMode({ own: true, games: [] })).toBe('own');
+		expect(listMode({ own: false, mode: 'except', games: [] })).toBe('except');
+	});
+	it('exceptView marks excluded games by id or name', () => {
+		const v = exceptView(
+			[
+				{ id: 'g1', name: 'One' },
+				{ id: 'g2', name: 'Two' },
+				{ id: 'g3', name: 'Three' }
+			],
+			[{ id: 'g2', name: 'Two' }, { id: '', name: ' three ' }]
+		);
+		expect(v.map((x) => x.out)).toEqual([false, true, true]);
+	});
+	it('toggleExcluded adds and removes', () => {
+		const g = { id: 'g1', name: 'One' };
+		const once = toggleExcluded([], g);
+		expect(once).toEqual([g]);
+		expect(toggleExcluded(once, g)).toEqual([]);
 	});
 });

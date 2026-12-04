@@ -49,19 +49,22 @@ type accountAuthJSON struct {
 }
 
 type accountJSON struct {
-	ID           string           `json:"id"`
-	Platform     string           `json:"platform"`
-	Name         string           `json:"name"`          // custom name, else the platform name
-	PlatformName string           `json:"platform_name"` // the platform login
-	AvatarURL    string           `json:"avatar_url"`
-	State        string           `json:"state"`
-	NeedsLogin   bool             `json:"needs_login"`
-	Enabled      bool             `json:"enabled"`        // false: paused, the runner idles
-	OwnGames     bool             `json:"own_games"`      // true: mines its own game list
-	OwnGameCount int              `json:"own_game_count"` // games on the own list, 0 while own_games is off
-	SkipSleep    bool             `json:"skip_sleep"`     // true: ignores the sleep window
-	PointsMode   string           `json:"points_mode"`    // off, drops_points or points_only
-	Auth         *accountAuthJSON `json:"auth"`           // null until a check has run
+	ID           string `json:"id"`
+	Platform     string `json:"platform"`
+	Name         string `json:"name"`          // custom name, else the platform name
+	PlatformName string `json:"platform_name"` // the platform login
+	AvatarURL    string `json:"avatar_url"`
+	State        string `json:"state"`
+	NeedsLogin   bool   `json:"needs_login"`
+	Enabled      bool   `json:"enabled"`        // false: paused, the runner idles
+	OwnGames     bool   `json:"own_games"`      // true: mines its own game list
+	OwnGameCount int    `json:"own_game_count"` // games on the account's list (own, or left out in except mode), 0 on the shared list
+	// GamesMode is shared, own (own_games true) or except: the shared list
+	// without the games on the account's list.
+	GamesMode  string           `json:"games_mode"`
+	SkipSleep  bool             `json:"skip_sleep"`  // true: ignores the sleep window
+	PointsMode string           `json:"points_mode"` // off, drops_points or points_only
+	Auth       *accountAuthJSON `json:"auth"`        // null until a check has run
 }
 
 // checkedAt is nil when no check has run.
@@ -107,11 +110,12 @@ func (s *server) listAccounts(w http.ResponseWriter, r *http.Request) {
 			State:      state,
 			NeedsLogin: state == string(runner.StateNeedsLogin) || !hasSession,
 			Enabled:    a.Enabled != 0,
-			OwnGames:   a.OwnGames != 0,
+			OwnGames:   store.GamesMode(a.OwnGames) == store.GamesOwn,
+			GamesMode:  store.GamesMode(a.OwnGames).String(),
 			SkipSleep:  a.SkipSleep != 0,
 			PointsMode: a.PointsMode,
 		}
-		if a.OwnGames != 0 && s.d.AccountGames != nil {
+		if store.GamesMode(a.OwnGames) != store.GamesShared && s.d.AccountGames != nil {
 			if list, err := s.d.AccountGames.List(ctx, a.ID); err == nil {
 				item.OwnGameCount = len(list)
 			} else {
@@ -401,9 +405,12 @@ type accountGameJSON struct {
 }
 
 // accountGamesJSON is an account's own game list. Games is kept while Own is
-// off, so turning it on again brings the list back.
+// off, so turning it on again brings the list back. Mode is shared, own or
+// except; in except mode Games are the shared games left out and Own is
+// false.
 type accountGamesJSON struct {
 	Own   bool              `json:"own"`
+	Mode  string            `json:"mode"`
 	Games []accountGameJSON `json:"games"`
 }
 
@@ -412,7 +419,8 @@ func (s *server) accountGamesView(ctx context.Context, a gen.Account) (accountGa
 	if err != nil {
 		return accountGamesJSON{}, err
 	}
-	out := accountGamesJSON{Own: a.OwnGames != 0, Games: make([]accountGameJSON, 0, len(list))}
+	mode := store.GamesMode(a.OwnGames)
+	out := accountGamesJSON{Own: mode == store.GamesOwn, Mode: mode.String(), Games: make([]accountGameJSON, 0, len(list))}
 	for _, g := range list {
 		out.Games = append(out.Games, accountGameJSON{ID: g.ID, Name: g.Name})
 	}
@@ -449,11 +457,25 @@ func (s *server) putAccountGames(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
-		Own   bool              `json:"own"`
+		Own bool `json:"own"`
+		// Mode, when sent, wins over Own: shared, own or except.
+		Mode  *string           `json:"mode"`
 		Games []accountGameJSON `json:"games"`
 	}
 	if !readJSON(w, r, &in) {
 		return
+	}
+	mode := store.GamesShared
+	if in.Own {
+		mode = store.GamesOwn
+	}
+	if in.Mode != nil {
+		m, ok := store.ParseGamesMode(*in.Mode)
+		if !ok {
+			writeErr(w, http.StatusBadRequest, "bad_request")
+			return
+		}
+		mode = m
 	}
 	a, ok := s.account(w, r, chi.URLParam(r, "id"))
 	if !ok {
@@ -505,14 +527,11 @@ func (s *server) putAccountGames(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if err := s.d.AccountGames.Set(ctx, a.ID, in.Own, ids); err != nil {
+	if err := s.d.AccountGames.SetMode(ctx, a.ID, mode, ids); err != nil {
 		writeErr(w, http.StatusInternalServerError, "internal")
 		return
 	}
-	a.OwnGames = 0
-	if in.Own {
-		a.OwnGames = 1
-	}
+	a.OwnGames = int64(mode)
 	v, err := s.accountGamesView(ctx, a)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "internal")

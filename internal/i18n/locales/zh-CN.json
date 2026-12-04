@@ -943,5 +943,18 @@
   "oidc.full_guide": "完整指南",
   "settings.oidc_off": "未启用 OIDC",
   "settings.expand_advanced": "展开高级设置",
-  "settings.expand_advanced_sub": "让所有高级部分保持展开，Ctrl+F 即可找到。仅限此浏览器。"
+  "settings.expand_advanced_sub": "让所有高级部分保持展开，Ctrl+F 即可找到。仅限此浏览器。",
+  "accounts.games_mode": "游戏列表",
+  "accounts.games_mode_own": "自有列表",
+  "accounts.games_mode_except": "共享列表，排除…",
+  "accounts.games_except_sub": "按共享列表的顺序挖掘，但跳过标记为“已跳过”的游戏。之后添加到共享列表的游戏也会用于此账号。",
+  "accounts.games_except_empty": "共享列表为空。",
+  "accounts.games_included": "挖掘",
+  "accounts.games_excluded": "已跳过",
+  "accounts.games_copy_shared": "复制共享列表",
+  "accounts.games_clear": "全部清除",
+  "accounts.games_prefilled": "已从共享列表复制。保存后生效。",
+  "accounts.games_save_n": "保存（{n}）",
+  "games.except_count.one": "共享列表减去 {n} 个游戏",
+  "games.except_count.other": "共享列表减去 {n} 个游戏"
 }

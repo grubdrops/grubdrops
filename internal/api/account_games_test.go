@@ -29,7 +29,7 @@ func TestAccountGames_SetAndRead(t *testing.T) {
 
 	resp, b := e.do("GET", "/api/accounts/"+id+"/games", "", nil)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	assert.JSONEq(t, `{"own":false,"games":[]}`, string(b))
+	assert.JSONEq(t, `{"own":false,"mode":"shared","games":[]}`, string(b))
 
 	before := len(c.changedList())
 	resp, b = e.do("PUT", "/api/accounts/"+id+"/games", tok, map[string]any{
@@ -92,4 +92,24 @@ func TestAccountGames_Rejects(t *testing.T) {
 	require.NoError(t, err)
 	assert.EqualValues(t, 0, a.OwnGames)
 	assert.Len(t, c.changedList(), before)
+}
+
+// #105: except mode keeps the shared list minus the sent games; mode wins
+// over own, and an unknown mode is refused.
+func TestAccountGames_ExceptMode(t *testing.T) {
+	e, _, id := accountGamesEnv(t)
+	_, tok := e.session()
+
+	resp, b := e.do("PUT", "/api/accounts/"+id+"/games", tok, map[string]any{
+		"own": true, "mode": "except", "games": []map[string]string{{"id": "g2"}},
+	})
+	require.Equal(t, http.StatusOK, resp.StatusCode, string(b))
+	assert.JSONEq(t, `{"own":false,"mode":"except","games":[{"id":"g2","name":"Game g2"}]}`, string(b))
+
+	resp, b = e.do("GET", "/api/accounts", "", nil)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	assert.Contains(t, string(b), `"own_games":false,"own_game_count":1,"games_mode":"except"`)
+
+	resp, _ = e.do("PUT", "/api/accounts/"+id+"/games", tok, map[string]any{"mode": "bogus"})
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
 }

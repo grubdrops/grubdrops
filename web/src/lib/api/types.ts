@@ -341,8 +341,10 @@ export interface Account {
 	enabled: boolean;
 	/** true: mines its own game list, not the global one. */
 	own_games: boolean;
-	/** Games on the own list, 0 while own_games is off. */
+	/** Games on the account's list: its own list, or the shared games left out in except mode. 0 on the shared list. */
 	own_game_count: number;
+	/** shared, own (own_games true) or except: the shared list without the account's games. Older servers omit it. */
+	games_mode?: GamesMode;
 	/** true: keeps mining through the sleep window. */
 	skip_sleep: boolean;
 	/** off: no Force watch, no points. drops_points: Force watch when no drop is live, bonus claimed while watching. points_only: no drops, Force watch channels only. */
@@ -441,8 +443,12 @@ export interface AccountGame {
 }
 
 /** GET/PUT /api/accounts/{id}/games. games is kept while own is off. */
+export type GamesMode = 'shared' | 'own' | 'except';
+
 export interface AccountGames {
 	own: boolean;
+	/** In except mode games are the shared games left out. Older servers omit it. */
+	mode?: GamesMode;
 	games: AccountGame[];
 }
 
