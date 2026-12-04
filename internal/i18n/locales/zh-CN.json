@@ -373,6 +373,8 @@
   "settings.follow_raids_sub": "仅限 Twitch。短暂随机延迟后加入突袭。继续观看原频道。",
   "settings.watch_streak": "观看连续记录",
   "settings.watch_streak_sub": "仅限 Twitch。Points watch 频道开始新直播时，先观看几分钟以保持观看连续记录，然后回到列表顺序。掉落仍然优先。",
+  "settings.streak_during_drops": "掉宝期间保持观看连续记录",
+  "settings.streak_during_drops_sub": "仅限 Twitch，需要开启观看连续记录。观看掉宝时，若某个 Points watch 频道开始新的直播，也会在旁边同时观看几分钟以保持观看连续记录。掉宝观看不会中断。",
   "settings.second_stream": "第二个频道",
   "settings.second_stream_sub": "仅限 Twitch。由于 Twitch 可同时在两个频道发放频道积分，Points watch 也会观看下一个正在直播的 Points watch 频道。掉落仍只用一个频道。",
   "settings.experimental": "实验性",

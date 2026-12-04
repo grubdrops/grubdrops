@@ -204,6 +204,22 @@
 		</div>
 		<div class="row">
 			<div class="lbl">
+				<b id="streak-drops-l">{t('settings.streak_during_drops')}</b>
+				<small>{t('settings.streak_during_drops_sub')}</small>
+				{#if errs.streak_during_drops}<small class="bad">{t('settings.save_failed')}</small>{/if}
+			</div>
+			<button
+				type="button"
+				class="sw"
+				role="switch"
+				aria-checked={s.streak_during_drops}
+				aria-labelledby="streak-drops-l"
+				disabled={!s.watch_streak}
+				onclick={() => save('streak_during_drops', { streak_during_drops: !s.streak_during_drops })}
+			></button>
+		</div>
+		<div class="row">
+			<div class="lbl">
 				<b id="second-l">{t('settings.second_stream')}</b>
 				<small>{t('settings.second_stream_sub')}</small>
 				{#if errs.second_stream}<small class="bad">{t('settings.save_failed')}</small>{/if}

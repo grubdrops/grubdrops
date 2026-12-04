@@ -16,9 +16,14 @@ import (
 // points claims: it beacons on its own ticker, claims that channel's bonus
 // when points are on, and moves on or stops when its channel ends. It never
 // touches the primary watch, its progress or claims, and stopWatch ends it.
-// Drop watches get none: Twitch credits drop progress on one channel only.
 // With watch streaks on, a second watch that lasts streakWatchFor serves its
 // broadcast's streak, so the primary does not switch to it for one.
+//
+// Streaks during drops (#106): a drop watch keeps its one channel, since
+// drops credit one. With watch streaks and the streaks during drops setting
+// on, a drop watch gets a streak-only second watch instead: it watches a
+// live Points watch channel whose broadcast is still owed its streak for
+// streakWatchFor, marks it served and stops, while the drop watch goes on.
 
 var (
 	// extraCheckEvery is how often the second watch rechecks which channel
@@ -33,8 +38,10 @@ var (
 // extraTask is the running second watch of one force watch.
 type extraTask struct {
 	primary string
-	cancel  context.CancelFunc
-	done    chan struct{} // closed when the goroutine has returned
+	// streakOnly makes it a drop watch's streak-only second watch.
+	streakOnly bool
+	cancel     context.CancelFunc
+	done       chan struct{} // closed when the goroutine has returned
 }
 
 // stop cancels the task and waits for its goroutine, which stops its watch.
@@ -54,17 +61,37 @@ func (r *Runner) secondOn() bool {
 		r.cfg.Platform == "twitch" && r.cfg.SecondStream()
 }
 
+// streakDropsOn reads the streaks during drops setting now. It needs watch
+// streaks on and a force list.
+func (r *Runner) streakDropsOn() bool {
+	return r.cfg.StreakDuringDrops != nil && r.cfg.ForceLookup != nil &&
+		r.streakOn() && r.cfg.StreakDuringDrops()
+}
+
 // startExtra starts the second watch beside the force watch on primary. It
 // replaces any second watch still running. A no-op when the setting is off
 // or the force watch is gone.
 func (r *Runner) startExtra(ctx context.Context, primary string) {
-	if !r.secondOn() || primary == "" {
+	if !r.secondOn() {
 		return
 	}
+	r.startExtraTask(ctx, primary, false)
+}
+
+// startExtraTask starts a second watch beside the watch on primary: a force
+// watch's, or with streakOnly a drop watch's.
+func (r *Runner) startExtraTask(ctx context.Context, primary string, streakOnly bool) {
+	if primary == "" {
+		return
+	}
+	want := StateForceWatching
+	if streakOnly {
+		want = StateWatching
+	}
 	xctx, cancel := context.WithCancel(ctx)
-	t := &extraTask{primary: primary, cancel: cancel, done: make(chan struct{})}
+	t := &extraTask{primary: primary, streakOnly: streakOnly, cancel: cancel, done: make(chan struct{})}
 	r.mu.Lock()
-	if r.handle == nil || r.state != StateForceWatching || r.channel != primary {
+	if r.handle == nil || r.state != want || r.channel != primary {
 		r.mu.Unlock()
 		cancel()
 		return
@@ -88,21 +115,54 @@ func (r *Runner) stopExtra() {
 // syncExtra starts or stops the second watch to match the setting now,
 // keeping the force watch. Run goroutine only.
 func (r *Runner) syncExtra(ctx context.Context) {
-	on := r.secondOn()
+	second, streak := r.secondOn(), r.streakDropsOn()
 	r.mu.Lock()
 	running := r.extra != nil
-	primary := ""
-	if r.state == StateForceWatching && r.handle != nil {
+	primary, streakOnly := "", false
+	switch {
+	case r.handle == nil:
+	case r.state == StateForceWatching && second:
 		primary = r.channel
+	case r.state == StateWatching && streak:
+		primary, streakOnly = r.channel, true
 	}
-	stale := running && r.extra.primary != primary
+	stale := running && (r.extra.primary != primary || r.extra.streakOnly != streakOnly)
 	r.mu.Unlock()
 	switch {
-	case on && primary != "" && (!running || stale):
-		r.startExtra(ctx, primary)
-	case (!on || primary == "") && running:
+	case primary != "" && (!running || stale):
+		r.startExtraTask(ctx, primary, streakOnly)
+	case primary == "" && running:
 		r.stopExtra()
 	}
+}
+
+// pendingStreak returns the first live channel of logins, in order, whose
+// broadcast is still owed its streak watch. Like liveForce it passes over
+// channels whose watch failed to start lately.
+func (r *Runner) pendingStreak(ctx context.Context, logins []string) (string, platform.Stream, bool) {
+	now := time.Now()
+	for _, login := range logins {
+		if login == "" {
+			continue
+		}
+		r.mu.Lock()
+		failed := now.Before(r.forceFailed[login])
+		r.mu.Unlock()
+		if failed {
+			continue
+		}
+		s, live, err := r.cfg.ForceLookup(ctx, login)
+		if err != nil || !live {
+			continue
+		}
+		r.mu.Lock()
+		pending := r.streakPendingLocked(streakKey(login, s))
+		r.mu.Unlock()
+		if pending {
+			return login, s, true
+		}
+	}
+	return "", platform.Stream{}, false
 }
 
 // extraLogins is the force list without primary, in order.
@@ -152,7 +212,11 @@ func (r *Runner) extraLoop(ctx context.Context, t *extraTask) {
 		now := time.Now()
 		if h == nil || now.Sub(checkedAt) >= extraCheckEvery {
 			checkedAt = now
-			next, s, ok := r.liveForce(ctx, extraLogins(r.forceChannels(), t.primary))
+			pick := r.liveForce
+			if t.streakOnly {
+				pick = r.pendingStreak
+			}
+			next, s, ok := pick(ctx, extraLogins(r.forceChannels(), t.primary))
 			switch {
 			case ctx.Err() != nil:
 				return
@@ -178,7 +242,7 @@ func (r *Runner) extraLoop(ctx context.Context, t *extraTask) {
 				r.mu.Unlock()
 				r.changed()
 				slog.Info("runner second watch started", "kind", "state", "account", r.cfg.AccountID,
-					"channel", next, "primary", t.primary)
+					"channel", next, "primary", t.primary, "streak_only", t.streakOnly)
 			}
 		}
 		if h != nil {
@@ -198,6 +262,15 @@ func (r *Runner) extraLoop(ctx context.Context, t *extraTask) {
 					r.mu.Lock()
 					r.markStreakLocked(streakKey(login, stream), time.Now())
 					r.mu.Unlock()
+					if t.streakOnly {
+						// Served: leave the channel and look for the next one
+						// owed a streak.
+						slog.Info("runner watch streak served beside the drop watch", "kind", "state",
+							"account", r.cfg.AccountID, "channel", login, "primary", t.primary)
+						release()
+						checkedAt = time.Time{}
+						continue
+					}
 				}
 				if pc, ok := r.pointsClaimer(); ok && time.Since(claimedAt) >= pointsEvery {
 					claimedAt = time.Now()

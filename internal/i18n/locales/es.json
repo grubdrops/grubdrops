@@ -373,6 +373,8 @@
   "settings.follow_raids_sub": "Solo Twitch. Se une a las raids tras una breve espera aleatoria. Sigue viendo el mismo canal.",
   "settings.watch_streak": "Rachas de visualización",
   "settings.watch_streak_sub": "Solo Twitch. Cuando un canal de Points watch empieza un directo nuevo, lo ve unos minutos primero para mantener la racha y luego vuelve al orden de la lista. Los drops siguen teniendo prioridad.",
+  "settings.streak_during_drops": "Rachas durante los drops",
+  "settings.streak_during_drops_sub": "Solo Twitch, requiere Rachas de visualización. Mientras se ve un drop, un canal de Points watch que empieza un nuevo directo también se ve en paralelo unos minutos para mantener la racha. El drop no se detiene.",
   "settings.second_stream": "Segundo canal",
   "settings.second_stream_sub": "Solo Twitch. Un Points watch también ve el siguiente canal de Points watch en directo, ya que Twitch da puntos de canal en dos canales a la vez. Los drops siguen usando un canal.",
   "settings.experimental": "Experimental",

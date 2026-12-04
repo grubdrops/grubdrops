@@ -189,6 +189,9 @@ func (r *Runner) start(ctx context.Context) error {
 	r.startPoints(ctx, s.Channel)
 	r.startRaids(ctx, s.ChannelID)
 	r.setState(ctx, StateWatching)
+	// With streaks during drops on, a streak-only second watch runs beside
+	// the drop watch (extra.go).
+	r.syncExtra(ctx)
 	return nil
 }
 

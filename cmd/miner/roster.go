@@ -467,7 +467,9 @@ func (ro *roster) runnerConfig(ctx context.Context, a gen.Account, b platform.Ba
 		FollowRaids:  ro.followRaids,
 		WatchStreak:  ro.watchStreak,
 		SecondStream: ro.secondStream,
-		SleepUntil:   ro.sleepUntilFor(a),
+		// Read live like SecondStream; needs WatchStreak.
+		StreakDuringDrops: ro.streakDuringDrops,
+		SleepUntil:        ro.sleepUntilFor(a),
 		// Kick only: the runner skips a backend without the claim.
 		KickDailyReward: ro.kickDailyReward,
 		OnScan: func(ctx context.Context, s runner.Scan) {
@@ -746,6 +748,8 @@ type runSettings struct {
 	streak bool
 	// second is the second channel setting.
 	second bool
+	// streakDrops is the streaks during drops setting.
+	streakDrops bool
 	// share is the experimental share of the Android catalog with TV
 	// accounts.
 	share bool
@@ -803,12 +807,13 @@ func (ro *roster) readRunSettings() (c runSettings, ok bool) {
 		streak, e9 := ro.settings.WatchStreak(ctx)
 		second, e10 := ro.settings.SecondStream(ctx)
 		seed, e11 := ro.settings.SleepSeed(ctx)
-		if err := errors.Join(e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11); err != nil {
+		streakDrops, e12 := ro.settings.StreakDuringDrops(ctx)
+		if err := errors.Join(e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12); err != nil {
 			// Not cached: the next read tries again.
 			ro.log().Warn("read runner settings failed", "kind", "error", "err", err)
 			return c, false
 		}
-		c = runSettings{lang: lang, priority: plan.Priority(p), scan: time.Duration(n) * time.Minute, preempt: on, raids: raids, streak: streak, second: second, share: share, daily: daily}
+		c = runSettings{lang: lang, priority: plan.Priority(p), scan: time.Duration(n) * time.Minute, preempt: on, raids: raids, streak: streak, second: second, streakDrops: streakDrops, share: share, daily: daily}
 		start, ok1 := timeutil.ParseClock(sw.Start)
 		end, ok2 := timeutil.ParseClock(sw.End)
 		c.sleep = sw.Enabled && ok1 && ok2 && start != end
@@ -848,6 +853,10 @@ func (ro *roster) watchStreak() bool { return ro.runSettings().streak }
 
 // secondStream is the second channel setting. A failed read gives off.
 func (ro *roster) secondStream() bool { return ro.runSettings().second }
+
+// streakDuringDrops is the streaks during drops setting. A failed read gives
+// off.
+func (ro *roster) streakDuringDrops() bool { return ro.runSettings().streakDrops }
 
 // kickDailyReward is the Kick daily reward claim setting. A failed read
 // gives off.

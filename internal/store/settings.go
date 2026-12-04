@@ -330,6 +330,7 @@ const (
 	keyFollowRaids        = "settings:follow_raids"
 	keyWatchStreak        = "settings:watch_streak"
 	keySecondStream       = "settings:second_stream"
+	keyStreakDuringDrops  = "settings:streak_during_drops"
 	keyKickDailyReward    = "settings:kick_daily_reward"
 	keyExpShareCatalog    = "settings:exp_share_catalog"
 )
@@ -398,6 +399,16 @@ func (s *Settings) SecondStream(ctx context.Context) (bool, error) {
 
 func (s *Settings) SetSecondStream(ctx context.Context, on bool) error {
 	return s.setBool(ctx, keySecondStream, on)
+}
+
+// StreakDuringDrops reports whether a Twitch drop watch also watches a
+// Points watch channel owed its watch streak, beside the drop. Default off.
+func (s *Settings) StreakDuringDrops(ctx context.Context) (bool, error) {
+	return s.boolKey(ctx, keyStreakDuringDrops, false)
+}
+
+func (s *Settings) SetStreakDuringDrops(ctx context.Context, on bool) error {
+	return s.setBool(ctx, keyStreakDuringDrops, on)
 }
 
 // KickDailyReward reports whether a Kick account claims its daily reward once
