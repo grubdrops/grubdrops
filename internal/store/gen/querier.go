@@ -11,16 +11,21 @@ import (
 
 type Querier interface {
 	AddAccountChannel(ctx context.Context, arg AddAccountChannelParams) error
-	AddAccountGame(ctx context.Context, arg AddAccountGameParams) error
+	AddAccountSkip(ctx context.Context, arg AddAccountSkipParams) error
 	AddChosenGame(ctx context.Context, arg AddChosenGameParams) error
 	AddForceChannel(ctx context.Context, arg AddForceChannelParams) error
+	AddGameListGame(ctx context.Context, arg AddGameListGameParams) error
 	AddGlobalGame(ctx context.Context, arg AddGlobalGameParams) error
 	AddWatchMinutes(ctx context.Context, arg AddWatchMinutesParams) error
 	AdminExists(ctx context.Context) (bool, error)
 	ClearAccountChannels(ctx context.Context, accountID string) error
+	// account_games holds 1.x per-account lists, read only by the 1.x import.
+	// The account purge still clears an account's rows.
 	ClearAccountGames(ctx context.Context, accountID string) error
+	ClearAccountSkips(ctx context.Context, accountID string) error
 	ClearChosenGames(ctx context.Context) error
 	ClearForceChannels(ctx context.Context, accountID string) error
+	ClearGameListGames(ctx context.Context, listID string) error
 	ClearGlobalGames(ctx context.Context) error
 	CountClaimLogFiltered(ctx context.Context, arg CountClaimLogFilteredParams) (int64, error)
 	CountClaimLogSince(ctx context.Context, claimedAt int64) (int64, error)
@@ -37,6 +42,7 @@ type Querier interface {
 	CountClaimsSince(ctx context.Context, claimedAt int64) (int64, error)
 	CountUnreadFeedNotifications(ctx context.Context) (int64, error)
 	CreateAccount(ctx context.Context, arg CreateAccountParams) (Account, error)
+	CreateGameList(ctx context.Context, arg CreateGameListParams) error
 	DeleteAccount(ctx context.Context, id string) error
 	DeleteAccountCampaignLinks(ctx context.Context, accountID string) error
 	DeleteAccountCampaignPriorities(ctx context.Context, accountID sql.NullString) error
@@ -60,12 +66,14 @@ type Querier interface {
 	DeleteFeedNotificationsBefore(ctx context.Context, createdAt int64) (int64, error)
 	// Keeps the newest rows by id, as many as given, and deletes the rest.
 	DeleteFeedNotificationsPastNewest(ctx context.Context, limit int64) (int64, error)
+	DeleteGameList(ctx context.Context, id string) (int64, error)
 	DeleteKV(ctx context.Context, key string) error
 	DeleteNeedsLinkDrop(ctx context.Context, arg DeleteNeedsLinkDropParams) error
 	GetAccount(ctx context.Context, id string) (Account, error)
 	GetAdmin(ctx context.Context) (Admin, error)
 	GetCampaign(ctx context.Context, id string) (Campaign, error)
 	GetClaimLog(ctx context.Context, arg GetClaimLogParams) (ClaimLog, error)
+	GetGameList(ctx context.Context, id string) (GameList, error)
 	GetPointsBalance(ctx context.Context, arg GetPointsBalanceParams) (PointsBalance, error)
 	GetProgress(ctx context.Context, arg GetProgressParams) (Progress, error)
 	GetRewardCode(ctx context.Context, id int64) (RewardCode, error)
@@ -79,15 +87,17 @@ type Querier interface {
 	InsertGlobalForceChannel(ctx context.Context, arg InsertGlobalForceChannelParams) (int64, error)
 	InsertGlobalForceChannelAccount(ctx context.Context, arg InsertGlobalForceChannelAccountParams) error
 	ListAccountChannels(ctx context.Context, accountID string) ([]ListAccountChannelsRow, error)
-	ListAccountGames(ctx context.Context, accountID string) ([]ListAccountGamesRow, error)
 	// Per-account link state for a campaign, joined with the account handle.
 	// Drives the per-account connect chips on the not-linked table.
 	ListAccountLinksForCampaign(ctx context.Context, campaignID string) ([]ListAccountLinksForCampaignRow, error)
 	ListAccountScans(ctx context.Context) ([]AccountScan, error)
+	ListAccountSkips(ctx context.Context, accountID string) ([]string, error)
 	ListActiveCampaignsForPlatform(ctx context.Context, arg ListActiveCampaignsForPlatformParams) ([]Campaign, error)
 	ListAllAccountChannels(ctx context.Context) ([]ListAllAccountChannelsRow, error)
+	ListAllAccountSkips(ctx context.Context) ([]AccountSkip, error)
 	ListAllAccounts(ctx context.Context) ([]Account, error)
 	ListAllDropStates(ctx context.Context) ([]DropState, error)
+	ListAllGameListGames(ctx context.Context) ([]ListAllGameListGamesRow, error)
 	ListAllGames(ctx context.Context) ([]Game, error)
 	ListBenefitsForCampaign(ctx context.Context, campaignID string) ([]Benefit, error)
 	ListChosenGames(ctx context.Context) ([]ListChosenGamesRow, error)
@@ -113,6 +123,9 @@ type Querier interface {
 	// Newest first.
 	ListFeedNotifications(ctx context.Context, limit int64) ([]NotificationFeed, error)
 	ListForceChannels(ctx context.Context, accountID string) ([]ListForceChannelsRow, error)
+	ListGameListAccounts(ctx context.Context, listID sql.NullString) ([]string, error)
+	ListGameListGames(ctx context.Context, listID string) ([]ListGameListGamesRow, error)
+	ListGameLists(ctx context.Context) ([]GameList, error)
 	ListGamesInUse(ctx context.Context) ([]ListGamesInUseRow, error)
 	ListGlobalForceChannelAccounts(ctx context.Context) ([]ForceChannelAccount, error)
 	ListGlobalForceChannels(ctx context.Context) ([]ForceChannel, error)
@@ -153,10 +166,10 @@ type Querier interface {
 	// A zero timestamp keeps the stored value. The error is always written.
 	PutAccountScan(ctx context.Context, arg PutAccountScanParams) error
 	RemoveAccountChannel(ctx context.Context, arg RemoveAccountChannelParams) error
-	RemoveAccountGame(ctx context.Context, arg RemoveAccountGameParams) error
 	RemoveForceChannel(ctx context.Context, arg RemoveForceChannelParams) error
+	RenameGameList(ctx context.Context, arg RenameGameListParams) (int64, error)
 	SetAccountEnabled(ctx context.Context, arg SetAccountEnabledParams) error
-	SetAccountOwnGames(ctx context.Context, arg SetAccountOwnGamesParams) error
+	SetAccountList(ctx context.Context, arg SetAccountListParams) error
 	SetAccountPointsMode(ctx context.Context, arg SetAccountPointsModeParams) error
 	SetAccountSkipSleep(ctx context.Context, arg SetAccountSkipSleepParams) error
 	SetAccountSortOrder(ctx context.Context, arg SetAccountSortOrderParams) error

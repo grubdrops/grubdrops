@@ -339,10 +339,12 @@ export interface Account {
 	needs_login: boolean;
 	/** false: paused, the runner idles. */
 	enabled: boolean;
-	/** true: mines its own game list, not the global one. */
-	own_games: boolean;
-	/** Games on the own list, 0 while own_games is off. */
-	own_game_count: number;
+	/** Named list it mines; null: the Shared list. */
+	list_id: string | null;
+	/** Games it mines: its list minus its skips. */
+	game_count: number;
+	/** Skips that are on its current list. */
+	skip_count: number;
 	/** true: keeps mining through the sleep window. */
 	skip_sleep: boolean;
 	/** off: no Force watch, no points. drops_points: Force watch when no drop is live, bonus claimed while watching. points_only: no drops, Force watch channels only. */
@@ -434,16 +436,23 @@ export interface NeedsLinkGroupRef {
 	campaign_id: string;
 }
 
-/** One game in an account's own list. A game without an id is added by name. */
-export interface AccountGame {
+/** One game on a list. id is empty for a game added by name that the server has not stored yet. */
+export interface ListGame {
 	id: string;
 	name: string;
 }
 
-/** GET/PUT /api/accounts/{id}/games. games is kept while own is off. */
+/** GET/POST/PUT /api/lists: a named game list, games in rank order. */
+export interface GameList {
+	id: string;
+	name: string;
+	games: ListGame[];
+}
+
+/** GET/PUT /api/accounts/{id}/games. list_id null: the Shared list. skip: game ids it does not mine. */
 export interface AccountGames {
-	own: boolean;
-	games: AccountGame[];
+	list_id: string | null;
+	skip: string[];
 }
 
 export interface Settings {

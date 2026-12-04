@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { addGame, sameList, startList } from './account-games';
+import { addGame, freeName, gamesOn, isLink, moveItem, nameProblem, sameList } from './account-games';
 
-describe('startList', () => {
-	it('keeps a stored own list', () => {
-		const own = { own: false, games: [{ id: 'g2', name: 'Two' }] };
-		expect(startList(own, [{ id: 'g1', name: 'One' }])).toEqual([{ id: 'g2', name: 'Two' }]);
+describe('gamesOn', () => {
+	const shared = [{ id: 'g1', name: 'One' }];
+	const lists = [{ id: 'gl_1', name: 'Kick', games: [{ id: 'g2', name: 'Two' }] }];
+	it('reads Shared for null and the named list by id', () => {
+		expect(gamesOn(null, shared, lists)).toBe(shared);
+		expect(gamesOn('gl_1', shared, lists)).toEqual([{ id: 'g2', name: 'Two' }]);
 	});
-	it('copies the global list when there is none', () => {
-		const got = startList({ own: false, games: [] }, [{ id: 'g1', name: 'One' }]);
-		expect(got).toEqual([{ id: 'g1', name: 'One' }]);
+	it('has nothing for a list that is gone', () => {
+		expect(gamesOn('gl_x', shared, lists)).toEqual([]);
 	});
 });
 
@@ -30,5 +31,48 @@ describe('sameList', () => {
 		expect(sameList(a, [{ id: 'g1', name: 'One' }, { id: '', name: 'two' }])).toBe(true);
 		expect(sameList(a, [a[1], a[0]])).toBe(false);
 		expect(sameList(a, a.slice(0, 1))).toBe(false);
+	});
+});
+
+describe('moveItem', () => {
+	it('swaps with the neighbour and stops at the ends', () => {
+		const l = ['a', 'b', 'c'];
+		expect(moveItem(l, 1, -1)).toEqual(['b', 'a', 'c']);
+		expect(moveItem(l, 2, 1)).toBe(l);
+		expect(moveItem(l, 0, -1)).toBe(l);
+	});
+});
+
+describe('freeName', () => {
+	it('skips names already in use, any case', () => {
+		const name = (n: number) => `List ${n}`;
+		expect(freeName(name, [])).toBe('List 1');
+		expect(freeName(name, [{ name: 'list 2' }])).toBe('List 3');
+		expect(freeName(name, [{ name: 'Kick' }, { name: 'List 3' }])).toBe('List 4');
+	});
+});
+
+describe('nameProblem', () => {
+	const lists = [{ id: 'gl_1', name: 'Kick' }];
+	it('wants 1 to 40 characters after trimming', () => {
+		expect(nameProblem('🎮'.repeat(40), lists, null)).toBeNull();
+		expect(nameProblem('   ', lists, null)).toBe('length');
+		expect(nameProblem('x'.repeat(41), lists, null)).toBe('length');
+	});
+	it('refuses another list name and the Shared list, any case', () => {
+		expect(nameProblem(' kick ', lists, null)).toBe('taken');
+		expect(nameProblem('SHARED LIST', lists, null)).toBe('taken');
+	});
+	it('lets a list keep its own name', () => {
+		expect(nameProblem('Kick', lists, 'gl_1')).toBeNull();
+	});
+});
+
+describe('isLink', () => {
+	it('spots Twitch and Kick links, not game names', () => {
+		expect(isLink('https://www.twitch.tv/directory/category/rust')).toBe(true);
+		expect(isLink('kick.com/category/rust')).toBe(true);
+		expect(isLink('Rust')).toBe(false);
+		expect(isLink('Kick.com Simulator')).toBe(false);
 	});
 });

@@ -49,11 +49,16 @@ type Deps struct {
 	UpdateStatus func(current string) (bool, string) // nil = no update known
 
 	// Games.
-	Chosen       *store.ChosenGames
-	AccountGames *store.AccountGames // per-account lists; nil serves 503
+	Chosen *store.ChosenGames
+	// Lists holds the named game lists and each account's list and skips;
+	// nil serves 503.
+	Lists        *store.GameLists
 	Board        *collect.Board
 	GamesChanged func()        // nil-safe; must return at once, the reload runs in the background
 	GamesSettle  time.Duration // how long after a save GamesChanged's reload waits; reported to the UI
+	// ListChanged reloads the given accounts after a named list's games
+	// changed or the list was deleted. Nil-safe; must return at once.
+	ListChanged func(accountIDs []string)
 	// LookupCategory turns a pasted category link's slug into the game's
 	// name; nil rejects links.
 	LookupCategory func(ctx context.Context, platform, slug string) (name string, ok bool, err error)
@@ -92,7 +97,7 @@ type Deps struct {
 	RootCtx   context.Context
 	Registrar KickChannelRegistrar
 	// AccountChanged rebuilds the account's runner: create, pause or
-	// resume, login, own games list, Restart. Nil-safe.
+	// resume, login, game list or skips, Restart. Nil-safe.
 	AccountChanged func(id string)
 	// AccountSettingsChanged applies a saved skip sleep or points mode to
 	// the running runner without a rebuild. Nil-safe.
@@ -193,6 +198,7 @@ func (s *server) routesProtected(r chi.Router) {
 	s.routesEvents(r)
 	s.routesOverview(r)
 	s.routesGames(r)
+	s.routesLists(r)
 	s.routesScan(r)
 	s.routesForceWatch(r)
 	s.routesPoints(r)

@@ -90,8 +90,9 @@ function acct(id: string, name: string, platform: Platform, mode: PointsMode, en
 		state: 'ok',
 		needs_login: false,
 		enabled,
-		own_games: false,
-		own_game_count: 0,
+		list_id: null,
+		game_count: 0,
+		skip_count: 0,
 		skip_sleep: false,
 		points_mode: mode,
 		auth: null

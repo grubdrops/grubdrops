@@ -157,22 +157,22 @@ export class AccountActions {
 		);
 	}
 
-	/** Back to the shared list; the stored own list stays for next time. */
-	ownOff(a: Account): Promise<boolean> {
+	/** Puts the account on a list, null the Shared list; its skips are cleared. */
+	setList(a: Account, listId: string | null): Promise<boolean> {
 		return this.save(
 			a,
-			'own',
+			'list',
 			async () => {
-				await api.setAccountGames(a.id, false, null);
+				await api.setAccountGames(a.id, listId, []);
 				await this.refreshAccounts();
 			},
 			t('accounts.games_failed')
 		);
 	}
 
-	/** The own list editor saved: show the mark and take the new count. */
-	async ownSaved(a: Account): Promise<void> {
-		await this.save(a, 'own', () => this.refreshAccounts(), t('accounts.games_failed'));
+	/** The skip dialog saved: show the mark and take the new counts. */
+	async listSaved(a: Account): Promise<void> {
+		await this.save(a, 'list', () => this.refreshAccounts(), t('accounts.games_failed'));
 	}
 
 	private async refreshAccounts(): Promise<void> {

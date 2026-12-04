@@ -69,3 +69,33 @@ func (s *server) categoryName(w http.ResponseWriter, r *http.Request, platform, 
 	}
 	return strings.TrimSpace(name), true
 }
+
+// handleGameResolve turns a pasted category link into its game without
+// adding it to any list: id is the games row when one matches, else "".
+// The list editor and list picker add the result to named lists.
+func (s *server) handleGameResolve(w http.ResponseWriter, r *http.Request) {
+	plat, slug, isLink := parseCategoryLink(r.URL.Query().Get("link"))
+	if !isLink {
+		writeErr(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	name, ok := s.categoryName(w, r, plat, slug)
+	if !ok {
+		return
+	}
+	id, ok := gameRowID(name)
+	if !ok {
+		writeErr(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	all, err := s.d.Q.ListAllGames(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "internal")
+		return
+	}
+	id, exists := matchGameRow(all, id, name)
+	if !exists {
+		id = ""
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"id": id, "name": name})
+}

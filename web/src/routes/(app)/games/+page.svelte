@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { onDestroy, tick } from 'svelte';
 	import { api } from '$lib/app';
-	import type { Game, SearchHit } from '$lib/api/types';
+	import type { Game, ListGame, SearchHit } from '$lib/api/types';
+	import { addGame, hasGame, isLink, onList } from '$lib/account-games';
 	import BoxArt from '$lib/components/BoxArt.svelte';
 	import CountdownToast from '$lib/components/CountdownToast.svelte';
 	import Hint, { type HintExample } from '$lib/components/Hint.svelte';
@@ -62,6 +63,13 @@
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let flash: ReturnType<typeof setTimeout> | undefined;
 	let seq = 0;
+	// The Shared list in the add picker; named lists go by their id.
+	const SHARED = 'shared';
+	// Suggestion whose list picker is open, and the lists ticked in it.
+	let pick = $state<string | null>(null);
+	let picked = $state<string[]>([]);
+	let addedMsg = $state<string | null>(null);
+	let listFailed = $state<string | null>(null);
 
 	type View = 'cards' | 'list';
 	const VIEW_KEY = 'grub.games.view';
@@ -91,6 +99,11 @@
 	const ending = $derived(prefs.priorityMode === 'ending_soonest');
 	const rows = $derived(ending ? byEndingSoonest(games) : drag ? moveGame(games, drag.from, drag.to) : games);
 	const sugg = $derived(suggestions(hits, q));
+	// Lists the add picker offers: Shared (games null, it reads the hit's chosen flag) then each named list.
+	const pickOpts = $derived([
+		{ id: SHARED, label: t('games.shared'), accounts: onList(live.accounts, null), games: null },
+		...live.lists.map((l) => ({ id: l.id, label: l.name, accounts: onList(live.accounts, l.id), games: l.games }))
+	]);
 	const head = $derived(
 		live.games ? tn('games.head', games.length, { rel: relTime(lastScan, now) }) : undefined
 	);
@@ -119,6 +132,9 @@
 		clearTimeout(timer);
 		searchFailed = false;
 		dupe = null;
+		pick = null;
+		addedMsg = null;
+		listFailed = null;
 		linkErr = null;
 		const text = q.trim();
 		const mine = ++seq;
@@ -161,24 +177,75 @@
 		qInput?.setSelectionRange(...slugRange(link));
 	}
 
-	async function add(name: string): Promise<void> {
-		busy = name;
+	function openPick(key: string, onShared: boolean): void {
+		pick = pick === key ? null : key;
+		picked = onShared ? [] : [SHARED];
+	}
+
+	/** Where the game already is, e.g. "On Shared #3, Kick"; empty when on no list. */
+	function where(g: ListGame, sharedAt: number | null): string {
+		const on = live.lists.filter((l) => hasGame(l.games, g)).map((l) => l.name);
+		if (sharedAt !== null) on.unshift(t('games.shared_at', { n: sharedAt }));
+		return on.length > 0 ? t('games.on_where', { where: on.join(', ') }) : '';
+	}
+
+	/** Adds the game to Shared (through POST /api/games, which also reads links) and appends it to each named list picked. */
+	async function addTo(g: ListGame, ids: string[]): Promise<void> {
+		busy = g.name;
 		failed = false;
 		dupe = null;
 		linkErr = null;
-		try {
-			await api.addGame(name);
+		addedMsg = null;
+		listFailed = null;
+		let game = g;
+		const done: string[] = [];
+		const missed: string[] = [];
+		if (ids.includes(SHARED)) {
+			try {
+				const added = await api.addGame(g.name);
+				game = { id: added.id, name: added.name };
+				done.push(t('games.shared_short'));
+			} catch (e) {
+				dupe = dupePriority(e);
+				linkErr = linkErrorKey(e);
+				failed = dupe === null && linkErr === null;
+			}
+		}
+		if (!ids.includes(SHARED) && isLink(g.name)) {
+			try {
+				game = await api.resolveLink(g.name);
+			} catch (e) {
+				linkErr = linkErrorKey(e);
+				failed = linkErr === null;
+			}
+		}
+		if (!failed && linkErr === null) {
+			for (const l of live.lists.filter((x) => ids.includes(x.id))) {
+				try {
+					await api.updateList(l.id, l.name, addGame(l.games, game));
+					done.push(l.name);
+				} catch {
+					missed.push(l.name);
+				}
+			}
+		}
+		if (done.length > 0) {
+			addedMsg = t('games.added_to', { game: game.name, lists: done.join(', ') });
 			q = '';
 			hits = [];
 			seq++;
-		} catch (e) {
-			dupe = dupePriority(e);
-			linkErr = linkErrorKey(e);
-			failed = dupe === null && linkErr === null;
-		} finally {
-			busy = null;
+			pick = null;
 		}
+		if (missed.length > 0) listFailed = t('games.add_to_failed', { lists: missed.join(', ') });
+		busy = null;
 		await reload();
+		if (ids.some((id) => id !== SHARED)) {
+			try {
+				live.lists = await api.lists();
+			} catch {
+				/* the lists event refetches */
+			}
+		}
 	}
 
 	// The miner applies a saved order a few seconds after the last save; the
@@ -341,15 +408,17 @@
 				{#if sugg.length > 0}
 					<ul class="sugg">
 						{#each sugg as s (s.kind === 'hit' ? `h:${s.hit.id}` : 'add')}
+							{@const key = s.kind === 'hit' ? `h:${s.hit.id}` : 'add'}
+							{@const g = s.kind === 'hit' ? { id: s.hit.id, name: s.hit.name } : { id: '', name: s.name }}
+							{@const onShared = s.kind === 'hit' && s.hit.chosen}
+							{@const on = where(g, s.kind === 'hit' && s.hit.chosen ? s.hit.priority : null)}
 							<li>
 								{#if s.kind === 'hit'}
 									{@const m = matchParts(s.hit.name, q)}
 									<span class="thumb" aria-hidden="true"><BoxArt src={s.hit.box_art_url || null} name={s.hit.name} size="sm" /></span>
 									<span class="nm">
 										<b>{m.pre}{#if m.hit}<mark>{m.hit}</mark>{/if}{m.post}</b>
-										{#if s.hit.chosen && s.hit.priority !== null}
-											<small>{t('games.already', { n: s.hit.priority })}</small>
-										{/if}
+										{#if on}<small>{on}</small>{/if}
 									</span>
 									{#if s.hit.chosen && confirmingHit === s.hit.id}
 										{@const hit = s.hit}
@@ -361,13 +430,54 @@
 									{:else if s.hit.chosen}
 										{@const id = s.hit.id}
 										<button type="button" class="add-btn rm-btn" disabled={saving} onclick={() => (confirmingHit = id)}>{t('games.remove')}</button>
-									{:else}
-										<button type="button" class="add-btn" disabled={busy !== null} onclick={() => add(s.hit.name)}>{t('games.add')}</button>
 									{/if}
 								{:else}
 									<span class="thumb" aria-hidden="true">+</span>
-									<span class="nm"><b>{t('games.add_named', { name: s.name })}</b></span>
-									<button type="button" class="add-btn" disabled={busy !== null} onclick={() => add(s.name)}>{t('games.add')}</button>
+									<span class="nm">
+										<b>{t('games.add_named', { name: s.name })}</b>
+										{#if on}<small>{on}</small>{/if}
+									</span>
+								{/if}
+								{#if !onShared || live.lists.length > 0}
+									<span class="split">
+										{#if !onShared}
+											<button type="button" class="add-btn" disabled={busy !== null} onclick={() => addTo(g, [SHARED])}>{t('games.add')}</button>
+										{/if}
+										{#if live.lists.length > 0}
+											<button
+												type="button"
+												class="add-btn caret"
+												aria-label={t('games.pick_for', { game: g.name })}
+												title={t('games.pick_for', { game: g.name })}
+												aria-expanded={pick === key}
+												disabled={busy !== null}
+												onclick={() => openPick(key, onShared)}
+											>
+												<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+											</button>
+										{/if}
+									</span>
+								{/if}
+								{#if pick === key}
+									<!-- svelte-ignore a11y_no_static_element_interactions -->
+									<div class="pop" onkeydown={(e) => e.key === 'Escape' && (pick = null)}>
+										<fieldset>
+											<legend>{t('games.add_to_legend', { game: g.name })}</legend>
+											{#each pickOpts as o (o.id)}
+												{@const already = o.games === null ? onShared : hasGame(o.games, g)}
+												<label class="opt" class:dim={already}>
+													<input type="checkbox" value={o.id} bind:group={picked} disabled={already} />
+													<span>{o.label}<small>{already ? t('games.already_on') : tn('games.count_accounts', o.accounts)}</small></span>
+												</label>
+											{/each}
+											<div class="pfoot">
+												<button type="button" class="add-btn" onclick={() => (pick = null)}>{t('games.cancel')}</button>
+												<button type="button" class="add-btn primary" disabled={picked.length === 0 || busy !== null} onclick={() => addTo(g, picked)}
+													>{t('games.add_to_n', { n: picked.length })}</button
+												>
+											</div>
+										</fieldset>
+									</div>
 								{/if}
 							</li>
 						{/each}
@@ -375,6 +485,8 @@
 				{:else}
 					<Hint examples={addExamples} onpick={pickExample} />
 				{/if}
+				{#if addedMsg}<p class="added" role="status">{addedMsg}</p>{/if}
+				{#if listFailed}<p class="err" role="alert">{listFailed}</p>{/if}
 				{#if dupe !== null}<p class="note" role="status">{t('games.already', { n: dupe })}</p>{/if}
 				{#if linkErr}<p class="err" role="alert">{t(linkErr)}</p>{/if}
 				{#if searchFailed}<p class="err" role="alert">{t('home.search_failed')}</p>{/if}
@@ -669,6 +781,91 @@
 		background: none;
 		border-color: transparent;
 		cursor: default;
+	}
+	.sugg li {
+		position: relative;
+	}
+	.split {
+		display: flex;
+		flex: none;
+	}
+	.split > .add-btn:not(:only-child):first-child {
+		border-radius: 6px 0 0 6px;
+	}
+	.caret {
+		display: grid;
+		place-items: center;
+		margin-left: -1px;
+		padding: 4px 6px;
+		border-radius: 0 6px 6px 0;
+	}
+	.caret:disabled {
+		border-color: var(--border);
+	}
+	.add-btn:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
+	}
+	.add-btn.primary:not(:disabled) {
+		background: var(--accent-strong);
+		border-color: var(--accent-strong);
+		color: #fff;
+	}
+	.pop {
+		position: absolute;
+		z-index: 5;
+		top: calc(100% + 4px);
+		right: 0;
+		width: 260px;
+		padding: 10px;
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		background: var(--bg);
+		box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+		font-size: 13px;
+	}
+	.pop fieldset {
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+	.pop legend {
+		float: left;
+		width: 100%;
+		margin-bottom: 6px;
+		font-weight: 600;
+	}
+	.opt {
+		clear: both;
+		display: flex;
+		align-items: flex-start;
+		gap: 8px;
+		padding: 5px 0;
+		cursor: pointer;
+	}
+	.opt span {
+		display: grid;
+		min-width: 0;
+	}
+	.opt small {
+		color: var(--t3);
+		font-size: 12px;
+	}
+	.opt.dim {
+		color: var(--t3);
+		cursor: default;
+	}
+	.pfoot {
+		display: flex;
+		justify-content: flex-end;
+		gap: 8px;
+		margin-top: 10px;
+	}
+	.added {
+		margin: 8px 2px 0;
+		font-size: 12.5px;
+		color: var(--green);
 	}
 	.note {
 		margin: 8px 2px 0;

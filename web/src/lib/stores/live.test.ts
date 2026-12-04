@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Api } from '$lib/api/client';
-import type { AppNotification, Claim, ForceChannel, HealthEvent, NotificationsResp, PointsResp, Runner } from '$lib/api/types';
+import type { AppNotification, Claim, ForceChannel, GameList, HealthEvent, NotificationsResp, PointsResp, Runner } from '$lib/api/types';
 import { createLive, upsertBy, type EventSourceLike } from './live.svelte';
 
 class FakeSource implements EventSourceLike {
@@ -28,6 +28,7 @@ function setup(session: () => Promise<{ authed: boolean }> = async () => ({ auth
 		runners: vi.fn(async () => [] as Runner[]),
 		games: vi.fn(async () => ({ games: [], last_scan_at: null })),
 		accounts: vi.fn(async () => []),
+		lists: vi.fn(async (): Promise<GameList[]> => []),
 		claims: vi.fn(async () => ({ total: 0, items: [], games: [], accounts: [] })),
 		forceWatch: vi.fn(async () => ({ channels: [] as ForceChannel[] })),
 		points: vi.fn(async (): Promise<PointsResp> => ({ refresh_every_sec: 3600, accounts: [], channels: [] })),
@@ -115,6 +116,17 @@ describe('live events', () => {
 		expect(api.games).toHaveBeenCalledTimes(1);
 		// Points mode and pause change which balances are read.
 		expect(api.points).toHaveBeenCalledTimes(1);
+	});
+
+	it('lists event refetches only the lists', async () => {
+		const { api, live, cur } = setup();
+		const l: GameList = { id: 'gl_1', name: 'Kick', games: [{ id: 'g1', name: 'Rust' }] };
+		api.lists.mockResolvedValueOnce([l]);
+		cur().emit('lists', {});
+		await settle();
+		expect(api.lists).toHaveBeenCalledTimes(1);
+		expect(api.accounts).not.toHaveBeenCalled();
+		expect(live.lists).toEqual([l]);
 	});
 
 	it('force_watch event refetches the list and overview', async () => {
@@ -224,11 +236,11 @@ describe('live reconnect', () => {
 		await settle();
 		expect(live.unreachable).toBe(true);
 		pending.shift()!();
-		const before = [api.overview, api.runners, api.games, api.accounts, api.claims, api.forceWatch, api.points].map((m) => m.mock.calls.length);
+		const before = [api.overview, api.runners, api.games, api.accounts, api.lists, api.claims, api.forceWatch, api.points].map((m) => m.mock.calls.length);
 		cur().onopen!();
 		await settle();
-		const after = [api.overview, api.runners, api.games, api.accounts, api.claims, api.forceWatch, api.points].map((m) => m.mock.calls.length);
-		expect(after.map((n, i) => n - before[i])).toEqual([1, 1, 1, 1, 1, 1, 1]);
+		const after = [api.overview, api.runners, api.games, api.accounts, api.lists, api.claims, api.forceWatch, api.points].map((m) => m.mock.calls.length);
+		expect(after.map((n, i) => n - before[i])).toEqual([1, 1, 1, 1, 1, 1, 1, 1]);
 		expect(api.claims).toHaveBeenLastCalledWith({ limit: 10 });
 		expect(live.unreachable).toBe(false);
 		sources[1].onerror!();

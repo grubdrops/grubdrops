@@ -1,97 +1,132 @@
 <script lang="ts">
 	import { api } from '$lib/app';
-	import type { Account } from '$lib/api/types';
+	import type { Account, GameList } from '$lib/api/types';
+	import { onList } from '$lib/account-games';
+	import NewPill from '$lib/components/NewPill.svelte';
 	import PlatformMark from '$lib/components/PlatformMark.svelte';
 	import { t, tn } from '$lib/i18n/index.svelte';
 	import { getLive } from '$lib/live-context';
 	import AccountGames from './AccountGames.svelte';
+	import ListEditor from './ListEditor.svelte';
+	import ListSelect from './ListSelect.svelte';
 
 	/**
-	 * Rail beside the shared list: each account's own-list switch. Turning one
-	 * on opens the editor, and only Save keeps it on. Turning it off goes back
-	 * to the shared list and keeps the stored list for next time.
+	 * Rail beside the Shared list: the named lists with their editor, and each
+	 * account's list with its skips. The row being edited shows the unsaved count.
 	 */
 	const live = getLive();
-	const onShared = $derived(live.accounts.filter((a) => !a.own_games).length);
 	const sharedGames = $derived(live.games?.games.length ?? 0);
 
-	let editing = $state<Account | null>(null);
+	type Open = { kind: 'list'; list: GameList | null } | { kind: 'skips'; account: Account };
+	let open = $state<Open | null>(null);
+	let draft = $state<number | null>(null);
 	let dlg = $state<HTMLDialogElement | null>(null);
 	let busy = $state<string | null>(null);
 	let failed = $state<string | null>(null);
 
 	async function refresh(): Promise<void> {
 		try {
-			live.accounts = await api.accounts();
+			[live.lists, live.accounts] = await Promise.all([api.lists(), api.accounts()]);
 		} catch {
-			/* the accounts event refetches */
+			/* the lists and accounts events refetch */
 		}
 	}
 
-	function edit(a: Account): void {
+	function show(o: Open): void {
 		failed = null;
-		editing = a;
+		draft = null;
+		open = o;
 		dlg?.showModal();
 	}
 
-	async function toggle(a: Account): Promise<void> {
-		if (!a.own_games) {
-			edit(a);
-			return;
-		}
+	async function setList(a: Account, listId: string | null): Promise<boolean> {
 		busy = a.id;
 		failed = null;
 		try {
-			await api.setAccountGames(a.id, false, null);
-			await refresh();
+			await api.setAccountGames(a.id, listId, []);
 		} catch {
 			failed = a.id;
+			return false;
 		} finally {
 			busy = null;
 		}
+		await refresh();
+		return true;
 	}
 
 	async function saved(): Promise<void> {
 		dlg?.close();
 		await refresh();
 	}
+
+	// The row whose editor holds unsaved changes: l:<list id> (l: alone for a new list) or a:<account id>.
+	const drafting = $derived(draft === null || !open ? null : open.kind === 'list' ? `l:${open.list?.id ?? ''}` : `a:${open.account.id}`);
 </script>
 
+{#snippet draftTag(n: number)}
+	<small class="own">{tn('games.count_games', n)} <span class="pill">{t('games.unsaved')}</span></small>
+{/snippet}
+
+{#snippet listIcon()}
+	<span class="mk" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10" /></svg></span>
+{/snippet}
+
 <aside class="rail" aria-labelledby="lists-h">
-	<h2 id="lists-h" class="rh">{t('games.lists')}</h2>
-	<div class="ri">
-		<span class="mk" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10" /></svg></span>
-		<span class="who">
-			<b>{t('games.shared')}</b>
-			<small>{tn('games.shared_games', sharedGames)} · {tn('games.shared_accounts', onShared)}</small>
-		</span>
-	</div>
+	<h2 id="lists-h" class="rh">{t('games.lists')}<NewPill since="2.5" /></h2>
+	<ul>
+		<li class="ri">
+			{@render listIcon()}
+			<span class="who">
+				<b>{t('games.shared')}</b>
+				<small>{tn('games.count_games', sharedGames)} · {tn('games.count_accounts', onList(live.accounts, null))}</small>
+			</span>
+		</li>
+		{#each live.lists as l (l.id)}
+			<li class="ri">
+				{@render listIcon()}
+				<span class="who">
+					<b>{l.name}</b>
+					{#if drafting === `l:${l.id}`}
+						{@render draftTag(draft ?? 0)}
+					{:else}
+						<small>{tn('games.count_games', l.games.length)} · {tn('games.count_accounts', onList(live.accounts, l.id))}</small>
+					{/if}
+				</span>
+				<button type="button" class="lnk sm" aria-label={t('games.edit_title', { name: l.name })} onclick={() => show({ kind: 'list', list: l })}
+					>{t('games.edit')}</button
+				>
+			</li>
+		{/each}
+		{#if drafting === 'l:'}
+			<li class="ri">
+				{@render listIcon()}
+				<span class="who">
+					<b>{t('games.new_list')}</b>
+					{@render draftTag(draft ?? 0)}
+				</span>
+			</li>
+		{/if}
+	</ul>
+	<button type="button" class="btn ghost new" onclick={() => show({ kind: 'list', list: null })}>+ {t('games.new_list')}</button>
+
 	<h3 class="rh">{t('games.accounts_h')}</h3>
 	<ul>
 		{#each live.accounts as a (a.id)}
-			<li class="ri">
+			<li class="ri top">
 				<PlatformMark platform={a.platform} />
 				<span class="who">
 					<b>{a.name}</b>
-					{#if a.own_games}
-						<small class="own"
-							>{tn('games.own_count', a.own_game_count)} ·
-							<button type="button" class="lnk" onclick={() => edit(a)}>{t('games.edit_list')}</button></small
-						>
+					{#if drafting === `a:${a.id}`}
+						{@render draftTag(draft ?? 0)}
 					{:else}
-						<small>{t('games.on_shared')}</small>
+						<small class:own={a.skip_count > 0}
+							>{tn('games.count_games', a.game_count)}{#if a.skip_count > 0}{' '}<span class="nw">· {t('games.skips', { n: a.skip_count })}</span>{/if}</small
+						>
 					{/if}
+					<button type="button" class="lnk sm" onclick={() => show({ kind: 'skips', account: a })}>{t('games.skip_games')}</button>
 					{#if failed === a.id}<small class="bad" role="alert">{t('accounts.games_failed')}</small>{/if}
 				</span>
-				<button
-					type="button"
-					class="sw"
-					role="switch"
-					aria-checked={a.own_games || editing?.id === a.id}
-					aria-label={t('games.own_for', { name: a.name })}
-					disabled={busy === a.id}
-					onclick={() => toggle(a)}
-				></button>
+				<ListSelect value={a.list_id} label={t('games.list_for', { name: a.name })} disabled={busy === a.id} onpick={(id) => setList(a, id)} />
 			</li>
 		{/each}
 	</ul>
@@ -101,17 +136,32 @@
 	class="dlg"
 	bind:this={dlg}
 	aria-labelledby="ag-h"
-	onclose={() => (editing = null)}
+	onclose={() => {
+		open = null;
+		draft = null;
+	}}
 	onclick={(e) => e.target === dlg && dlg?.close()}
 >
-	{#if editing}
+	{#if open}
 		<div class="dlg-head">
-			<h2 id="ag-h">{t('accounts.games_title', { name: editing.name })}</h2>
+			<h2 id="ag-h">
+				{#if open.kind === 'skips'}
+					{t('accounts.games_title', { name: open.account.name })}
+				{:else if open.list}
+					{t('games.edit_title', { name: open.list.name })}
+				{:else}
+					{t('games.new_list')}
+				{/if}
+			</h2>
 			<button type="button" class="ico" aria-label={t('accounts.cancel')} onclick={() => dlg?.close()}>
 				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
 			</button>
 		</div>
-		<AccountGames account={editing} onsaved={saved} oncancel={() => dlg?.close()} />
+		{#if open.kind === 'skips'}
+			<AccountGames account={open.account} bind:draft onsaved={saved} oncancel={() => dlg?.close()} />
+		{:else}
+			<ListEditor list={open.list} bind:draft onsaved={saved} oncancel={() => dlg?.close()} />
+		{/if}
 	{/if}
 </dialog>
 
@@ -141,6 +191,9 @@
 		gap: 10px;
 		padding: 8px;
 	}
+	.ri.top {
+		align-items: flex-start;
+	}
 	.mk {
 		width: 14px;
 		height: 14px;
@@ -162,9 +215,11 @@
 		flex: 1;
 		min-width: 0;
 		display: grid;
+		justify-items: start;
 		font-size: 13px;
 	}
 	.who b {
+		max-width: 100%;
 		font-weight: 600;
 		white-space: nowrap;
 		overflow: hidden;
@@ -177,62 +232,63 @@
 	.who small.own {
 		color: var(--accent);
 	}
+	.nw {
+		white-space: nowrap;
+	}
 	.who small.bad {
 		color: var(--red);
+	}
+	.pill {
+		margin-left: 4px;
+		padding: 0 6px;
+		border-radius: 999px;
+		background: var(--amber-soft);
+		color: var(--amber);
+		font-size: 11px;
 	}
 	.lnk {
 		padding: 0;
 		border: 0;
 		background: none;
-		color: inherit;
+		color: var(--t2);
 		font: inherit;
+		font-size: 12px;
 		text-decoration: underline;
 		cursor: pointer;
+		flex: none;
+	}
+	.who .lnk {
+		margin-top: 2px;
+	}
+	.lnk:hover {
+		color: var(--text);
 	}
 	.lnk:focus-visible,
-	.sw:focus-visible,
+	.btn:focus-visible,
 	.ico:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
 	}
-	.sw {
-		position: relative;
-		width: 34px;
-		height: 20px;
-		border-radius: 10px;
-		border: 1px solid var(--border);
-		background: var(--surface-3);
-		flex: none;
-		padding: 0;
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		font: inherit;
+		font-size: 13px;
+		font-weight: 500;
+		padding: 5px 12px;
+		border-radius: 7px;
+		border: 1px dashed var(--border);
+		background: none;
+		color: var(--t2);
+		white-space: nowrap;
 		cursor: pointer;
-		transition:
-			background 0.15s,
-			border-color 0.15s;
 	}
-	.sw::after {
-		content: '';
-		position: absolute;
-		top: 2px;
-		left: 2px;
-		width: 14px;
-		height: 14px;
-		border-radius: 50%;
-		background: var(--t2);
-		transition:
-			transform 0.15s,
-			background 0.15s;
+	.btn:hover {
+		border-color: var(--t2);
+		color: var(--text);
 	}
-	.sw[aria-checked='true'] {
-		background: var(--accent-strong);
-		border-color: var(--accent-strong);
-	}
-	.sw[aria-checked='true']::after {
-		transform: translateX(14px);
-		background: #fff;
-	}
-	.sw:disabled {
-		opacity: 0.5;
-		cursor: default;
+	.new {
+		margin: 2px 8px 6px;
 	}
 	.dlg {
 		width: min(520px, calc(100vw - 32px));
@@ -257,6 +313,10 @@
 		margin: 0;
 		font-size: 17px;
 		font-weight: 600;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.ico {
 		width: 30px;
@@ -268,6 +328,7 @@
 		background: none;
 		color: var(--t2);
 		cursor: pointer;
+		flex: none;
 	}
 	.ico:hover {
 		background: var(--surface-3);

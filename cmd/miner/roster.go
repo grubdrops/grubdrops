@@ -39,7 +39,7 @@ type roster struct {
 	q           *gen.Queries
 	sessions    *store.SessionStore
 	chosen      *store.ChosenGames
-	own         *store.AccountGames // nil = every account mines the chosen list
+	lists       *store.GameLists // nil = every account mines the chosen list
 	skips       *store.Skips
 	linkNotices *store.LinkNotices
 	collector   *collect.Collector
@@ -63,13 +63,18 @@ type roster struct {
 
 	// gamesDirty queues one games reload; see requestGamesReload.
 	gamesDirty chan struct{} // set by newRoster
-	// allGames makes the queued reload include accounts on their own list,
-	// for a change to a games row both lists share.
+	// allGames makes the queued reload include accounts on a named list,
+	// for a change to a games row every list shares.
 	allGames *atomic.Bool // set by newRoster
-	// settle is how long requestGamesReloadSoon waits for saves to stop
-	// before it queues the reload; 0 means gamesSettle.
+	// settle is how long requestGamesReloadSoon and requestListReloadSoon
+	// wait for saves to stop before they queue the reload; 0 means
+	// gamesSettle.
 	settle      time.Duration
 	settleTimer *settleTimer // set by newRoster
+	// listQueue holds accounts whose named list changed, queued once the
+	// list saves settle; see requestListReloadSoon.
+	listQueue  *accountQueue // set by newRoster
+	listSettle *listSettle   // set by newRoster
 
 	// Force watch. force nil = feature off. forceLookup is the shared
 	// checker's Lookup; nil = runners never force watch.
@@ -298,6 +303,8 @@ func newRoster(r roster, k *kick.Backend) *roster {
 	ro.gamesDirty = make(chan struct{}, 1)
 	ro.allGames = &atomic.Bool{}
 	ro.settleTimer = &settleTimer{}
+	ro.listQueue = newAccountQueue()
+	ro.listSettle = &listSettle{ids: map[string]bool{}}
 	if ro.settle == 0 {
 		ro.settle = gamesSettle
 	}
@@ -421,21 +428,21 @@ func (ro *roster) builder(a gen.Account) runner.Builder {
 	}
 }
 
-// gamesFor is the ranked game list the account mines: its own list while
-// own_games is on, else the global chosen list. A failed read logs and gives
-// an empty list, which idles the runner as no_games.
+// gamesFor is the ranked game list the account mines: its named list, or
+// the global chosen list while it has none, minus its skips. A failed read
+// logs and gives an empty list, which idles the runner as no_games.
 func (ro *roster) gamesFor(ctx context.Context, a gen.Account) []plan.Game {
 	var (
 		list []store.ChosenGame
 		err  error
 	)
-	if a.OwnGames != 0 && ro.own != nil {
-		list, err = ro.own.List(ctx, a.ID)
+	if ro.lists != nil {
+		list, err = ro.lists.Mined(ctx, a)
 	} else {
 		list, err = ro.chosen.List(ctx)
 	}
 	if err != nil {
-		ro.log().Error("load games failed", "kind", "error", "account", a.ID, "own", a.OwnGames != 0, "err", err)
+		ro.log().Error("load games failed", "kind", "error", "account", a.ID, "list", a.ListID.String, "err", err)
 	}
 	games := make([]plan.Game, 0, len(list))
 	for _, g := range list {
@@ -671,7 +678,7 @@ func (ro *roster) requestGamesReloadSoon() {
 }
 
 // requestAllGamesReload queues a games reload that also rebuilds accounts on
-// their own list, such as after a game's Twitch name changed.
+// a named list, such as after a game's Twitch name changed.
 func (ro *roster) requestAllGamesReload() {
 	ro.allGames.Store(true)
 	ro.requestGamesReload()
@@ -688,7 +695,70 @@ func (ro *roster) runGamesReloader() {
 				return
 			}
 			ro.safeGamesChanged()
+		case <-ro.listQueue.wake:
+			if ro.ctx.Err() != nil {
+				return
+			}
+			ro.safeListsChanged(ro.listQueue.take())
 		}
+	}
+}
+
+// listSettle collects the accounts of changed named lists until saves stop.
+type listSettle struct {
+	mu  sync.Mutex
+	ids map[string]bool
+	t   *time.Timer
+}
+
+// requestListReloadSoon queues a rebuild of ids, the accounts on a named
+// list whose games changed or that was deleted, once no further list save
+// has come for ro.settle. A burst of saves rebuilds each account once.
+func (ro *roster) requestListReloadSoon(ids []string) {
+	ls := ro.listSettle
+	ls.mu.Lock()
+	defer ls.mu.Unlock()
+	for _, id := range ids {
+		ls.ids[id] = true
+	}
+	if ls.t != nil {
+		ls.t.Stop()
+	}
+	ls.t = time.AfterFunc(ro.settle, func() {
+		ls.mu.Lock()
+		ids := ls.ids
+		ls.ids = map[string]bool{}
+		ls.mu.Unlock()
+		ro.listQueue.add(ids)
+	})
+}
+
+// safeListsChanged keeps a builder panic from killing the reloader goroutine.
+func (ro *roster) safeListsChanged(ids []string) {
+	defer func() {
+		if r := recover(); r != nil {
+			ro.log().Error("list changed: reload panicked", "kind", "error", "panic", r)
+		}
+	}()
+	ro.listsChanged(ids)
+}
+
+// listsChanged rebuilds ids after their named list changed, like
+// gamesChanged does for the global list. A removed account is skipped.
+func (ro *roster) listsChanged(ids []string) {
+	for _, id := range ids {
+		if ro.ctx.Err() != nil {
+			return
+		}
+		a, err := ro.q.GetAccount(ro.ctx, id)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			ro.log().Error("list changed: read account failed", "kind", "error", "account", id, "err", err)
+			continue
+		}
+		ro.reloadForGames(a)
 	}
 }
 
@@ -703,9 +773,8 @@ func (ro *roster) safeGamesChanged() {
 }
 
 // gamesChanged rebuilds every runner on the global list so each picks up the
-// new chosen games. Accounts on their own list keep running, unless the
-// queued reload asked for all accounts. Points-only accounts read no games:
-// they keep running, marked stale so leaving points only rebuilds them.
+// new chosen games. Accounts on a named list keep running, unless the queued
+// reload asked for all accounts.
 func (ro *roster) gamesChanged() {
 	all := ro.allGames.Swap(false)
 	accts, err := ro.q.ListAllAccounts(ro.ctx)
@@ -717,21 +786,28 @@ func (ro *roster) gamesChanged() {
 		if ro.ctx.Err() != nil {
 			return
 		}
-		if !all && a.OwnGames != 0 && ro.own != nil {
+		if !all && a.ListID.Valid && ro.lists != nil {
 			continue
 		}
-		if pointsModeOf(a) == platform.PointsOnly {
-			ro.staleGames.Store(a.ID, true)
-			// Marked before this check: a save that left points only in
-			// between either finds the mark or is seen here.
-			if ro.flags.get(a).points == platform.PointsOnly {
-				continue
-			}
-			ro.staleGames.Delete(a.ID)
-		}
-		ro.reloadAccount(a.ID)
+		ro.reloadForGames(a)
 	}
 	ro.hub.Publish(api.Event{Name: api.EventGames, Data: struct{}{}})
+}
+
+// reloadForGames rebuilds a's runner for a change to its games. A
+// points-only account reads no games: it keeps running, marked stale so
+// leaving points only rebuilds it.
+func (ro *roster) reloadForGames(a gen.Account) {
+	if pointsModeOf(a) == platform.PointsOnly {
+		ro.staleGames.Store(a.ID, true)
+		// Marked before this check: a save that left points only in
+		// between either finds the mark or is seen here.
+		if ro.flags.get(a).points == platform.PointsOnly {
+			return
+		}
+		ro.staleGames.Delete(a.ID)
+	}
+	ro.reloadAccount(a.ID)
 }
 
 // runSettings is the settings every runner reads on each tick and snapshot.

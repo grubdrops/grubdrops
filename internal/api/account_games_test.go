@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -12,84 +13,127 @@ import (
 	"github.com/grubdrops/grubdrops/internal/store/gen"
 )
 
-func accountGamesEnv(t *testing.T) (*env, *calls, string) {
+// listCalls records ListChanged calls.
+type listCalls struct {
+	mu    sync.Mutex
+	calls [][]string
+}
+
+func (l *listCalls) on(ids []string) {
+	l.mu.Lock()
+	l.calls = append(l.calls, append([]string(nil), ids...))
+	l.mu.Unlock()
+}
+
+func (l *listCalls) list() [][]string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return append([][]string(nil), l.calls...)
+}
+
+// gameListsEnv serves the account and list routes with games g1 to g3, g1
+// and g2 on the shared list, and one account.
+func gameListsEnv(t *testing.T) (*env, *calls, *listCalls, string) {
 	t.Helper()
 	e, c := accountsEnv(t)
-	e.s.d.AccountGames = store.NewAccountGames(e.s.d.DB, e.s.d.Q)
+	lc := &listCalls{}
+	e.s.d.Lists = store.NewGameLists(e.s.d.DB, e.s.d.Q)
+	e.s.d.ListChanged = lc.on
+	e.s.routesLists(e.s.protected)
 	ctx := context.Background()
-	for _, g := range []string{"g1", "g2"} {
+	for _, g := range []string{"g1", "g2", "g3"} {
 		require.NoError(t, e.s.d.Q.UpsertGame(ctx, gen.UpsertGameParams{ID: g, Name: "Game " + g, Slug: "game-" + g}))
 	}
-	return e, c, e.createAccount("twitch", "Alpha")
+	require.NoError(t, store.NewChosenGames(e.s.d.DB, e.s.d.Q).Set(ctx, []string{"g1", "g2"}))
+	return e, c, lc, e.createAccount("twitch", "Alpha")
+}
+
+// createList posts a list and returns its id.
+func (e *env) createList(tok, name string, games ...map[string]string) string {
+	e.t.Helper()
+	if games == nil {
+		games = []map[string]string{}
+	}
+	resp, b := e.do("POST", "/api/lists", tok, map[string]any{"name": name, "games": games})
+	require.Equal(e.t, http.StatusCreated, resp.StatusCode, string(b))
+	return jsonField(e.t, b, "id")
+}
+
+type accountCountsJSON struct {
+	ID        string  `json:"id"`
+	ListID    *string `json:"list_id"`
+	GameCount int     `json:"game_count"`
+	SkipCount int     `json:"skip_count"`
+}
+
+func (e *env) accountCounts(id string) accountCountsJSON {
+	e.t.Helper()
+	_, b := e.do("GET", "/api/accounts", "", nil)
+	var list []accountCountsJSON
+	unmarshal(e.t, b, &list)
+	for _, a := range list {
+		if a.ID == id {
+			return a
+		}
+	}
+	e.t.Fatalf("account %s not listed", id)
+	return accountCountsJSON{}
 }
 
 func TestAccountGames_SetAndRead(t *testing.T) {
-	e, c, id := accountGamesEnv(t)
+	e, c, _, id := gameListsEnv(t)
 	_, tok := e.session()
 
 	resp, b := e.do("GET", "/api/accounts/"+id+"/games", "", nil)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
-	assert.JSONEq(t, `{"own":false,"games":[]}`, string(b))
+	assert.JSONEq(t, `{"list_id":null,"skip":[]}`, string(b))
+	assert.Equal(t, accountCountsJSON{ID: id, GameCount: 2}, e.accountCounts(id))
+
+	lid := e.createList(tok, "Alts", map[string]string{"id": "g3"}, map[string]string{"id": "g2"}, map[string]string{"id": "g1"})
 
 	before := len(c.changedList())
-	resp, b = e.do("PUT", "/api/accounts/"+id+"/games", tok, map[string]any{
-		"own": true, "games": []map[string]string{{"id": "g2"}, {"name": "  Brand New Game "}, {"id": "g1"}},
-	})
+	resp, b = e.do("PUT", "/api/accounts/"+id+"/games", tok, map[string]any{"list_id": lid, "skip": []string{"g1", "g2", "nope"}})
 	require.Equal(t, http.StatusOK, resp.StatusCode, string(b))
-	var got accountGamesJSON
-	unmarshal(t, b, &got)
-	require.True(t, got.Own)
-	require.Len(t, got.Games, 3)
-	assert.Equal(t, []string{"g2", "Brand New Game", "g1"}, []string{got.Games[0].ID, got.Games[1].Name, got.Games[2].ID})
-	assert.Equal(t, []string{id}, c.changedList()[before:], "the runner reloads with the new list")
+	assert.JSONEq(t, `{"list_id":"`+lid+`","skip":["g2","g1"]}`, string(b), "unknown skips dropped, list order")
+	assert.Equal(t, []string{id}, c.changedList()[before:], "the runner reloads")
+	assert.Equal(t, accountCountsJSON{ID: id, ListID: &lid, GameCount: 1, SkipCount: 2}, e.accountCounts(id))
 
-	_, b = e.do("GET", "/api/accounts", "", nil)
-	assert.Contains(t, string(b), `"own_games":true,"own_game_count":3`)
-
-	chosen, err := store.NewChosenGames(e.s.d.DB, e.s.d.Q).List(context.Background())
-	require.NoError(t, err)
-	assert.Empty(t, chosen, "a typed game is not added to the global list")
-
-	// Off without games keeps the list.
-	resp, _ = e.do("PUT", "/api/accounts/"+id+"/games", tok, map[string]any{"own": false})
-	require.Equal(t, http.StatusOK, resp.StatusCode)
 	_, b = e.do("GET", "/api/accounts/"+id+"/games", "", nil)
-	unmarshal(t, b, &got)
-	assert.False(t, got.Own)
-	assert.Len(t, got.Games, 3)
+	assert.JSONEq(t, `{"list_id":"`+lid+`","skip":["g2","g1"]}`, string(b))
 
-	_, b = e.do("GET", "/api/accounts", "", nil)
-	assert.Contains(t, string(b), `"own_games":false,"own_game_count":0`)
-}
-
-func TestAccountGames_TypedNameMatchesStoredRow(t *testing.T) {
-	e, _, id := accountGamesEnv(t)
-	_, tok := e.session()
-	resp, b := e.do("PUT", "/api/accounts/"+id+"/games", tok, map[string]any{
-		"own": true, "games": []map[string]string{{"name": "game g1"}},
-	})
+	// Back to Shared: g3 is not on it, so its skip is dropped.
+	resp, b = e.do("PUT", "/api/accounts/"+id+"/games", tok, map[string]any{"list_id": nil, "skip": []string{"g3", "g2"}})
 	require.Equal(t, http.StatusOK, resp.StatusCode, string(b))
-	var got accountGamesJSON
-	unmarshal(t, b, &got)
-	require.Len(t, got.Games, 1)
-	assert.Equal(t, "g1", got.Games[0].ID, "same slug reuses the stored row")
+	assert.JSONEq(t, `{"list_id":null,"skip":["g2"]}`, string(b))
+	assert.Equal(t, accountCountsJSON{ID: id, GameCount: 1, SkipCount: 1}, e.accountCounts(id))
+
+	// Deleting the account removes its skips.
+	resp, _ = e.do("DELETE", "/api/accounts/"+id, tok, nil)
+	require.Equal(t, http.StatusNoContent, resp.StatusCode)
+	rows, err := e.s.d.Q.ListAllAccountSkips(context.Background())
+	require.NoError(t, err)
+	assert.Empty(t, rows)
 }
 
 func TestAccountGames_Rejects(t *testing.T) {
-	e, c, id := accountGamesEnv(t)
+	e, c, _, id := gameListsEnv(t)
 	_, tok := e.session()
 	before := len(c.changedList())
+	many := make([]string, maxAccountSkips+1)
+	for i := range many {
+		many[i] = "g1"
+	}
 	for name, body := range map[string]map[string]any{
-		"unknown id": {"own": true, "games": []map[string]string{{"id": "nope"}}},
-		"empty name": {"own": true, "games": []map[string]string{{"name": "  "}}},
+		"unknown list":   {"list_id": "gl_missing", "skip": []string{}},
+		"too many skips": {"list_id": nil, "skip": many},
 	} {
 		resp, _ := e.do("PUT", "/api/accounts/"+id+"/games", tok, body)
 		assert.Equal(t, http.StatusBadRequest, resp.StatusCode, name)
 	}
-	resp, _ := e.do("PUT", "/api/accounts/acc_missing/games", tok, map[string]any{"own": true})
+	resp, _ := e.do("PUT", "/api/accounts/acc_missing/games", tok, map[string]any{"list_id": nil})
 	assert.Equal(t, http.StatusNotFound, resp.StatusCode)
 	a, err := e.s.d.Q.GetAccount(context.Background(), id)
 	require.NoError(t, err)
-	assert.EqualValues(t, 0, a.OwnGames)
+	assert.False(t, a.ListID.Valid)
 	assert.Len(t, c.changedList(), before)
 }

@@ -6,20 +6,8 @@ INSERT INTO games (id, name, slug, priority)
 VALUES (?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET name = excluded.name, slug = excluded.slug;
 
--- name: ListAccountGames :many
-SELECT g.id, g.name, g.slug, g.twitch_game_id, g.twitch_name, ag.rank
-FROM account_games ag
-JOIN games g ON g.id = ag.game_id
-WHERE ag.account_id = ?
-ORDER BY ag.rank ASC;
-
--- name: AddAccountGame :exec
-INSERT INTO account_games (account_id, game_id, rank)
-VALUES (?, ?, ?)
-ON CONFLICT(account_id, game_id) DO UPDATE SET rank = excluded.rank;
-
--- name: RemoveAccountGame :exec
-DELETE FROM account_games WHERE account_id = ? AND game_id = ?;
+-- account_games holds 1.x per-account lists, read only by the 1.x import.
+-- The account purge still clears an account's rows.
 
 -- name: ClearAccountGames :exec
 DELETE FROM account_games WHERE account_id = ?;
@@ -48,5 +36,5 @@ UPDATE games SET twitch_name = sqlc.arg(twitch_name) WHERE id = sqlc.arg(id) AND
 SELECT DISTINCT g.id, g.name, g.slug, g.twitch_game_id, g.twitch_name
 FROM games g
 WHERE g.id IN (SELECT game_id FROM chosen_games)
-   OR g.id IN (SELECT ag.game_id FROM account_games ag JOIN accounts a ON a.id = ag.account_id WHERE a.own_games = 1)
+   OR g.id IN (SELECT lg.game_id FROM game_list_games lg JOIN accounts a ON a.list_id = lg.list_id)
 ORDER BY g.name;

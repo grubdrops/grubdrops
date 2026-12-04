@@ -2,18 +2,20 @@
 	import type { Account, Runner } from '$lib/api/types';
 	import { fieldKey, mineBlock, nextDrop } from '$lib/account-panel';
 	import { t, tn } from '$lib/i18n/index.svelte';
+	import NewPill from '$lib/components/NewPill.svelte';
 	import AccountGames from '../games/AccountGames.svelte';
+	import ListSelect from '../games/ListSelect.svelte';
 	import type { AccountActions } from './account-actions.svelte';
 	import SaveMark from './SaveMark.svelte';
 
-	/** Mining: on or paused, own game list, skip sleep window, Mine now. */
+	/** Mining: on or paused, game list and skips, skip sleep window, Mine now. */
 	let { act, a, r }: { act: AccountActions; a: Account; r: Runner | undefined } = $props();
 
 	const next = $derived(nextDrop(r));
 	const why = $derived(mineBlock(a, r));
 	const mine = $derived(act.note(a.id, 'mine'));
 	const errs = $derived(
-		(['enabled', 'own', 'skip'] as const).flatMap((f) => {
+		(['enabled', 'list', 'skip'] as const).flatMap((f) => {
 			const n = act.note(a.id, f);
 			return n ? [{ f, text: n.text }] : [];
 		})
@@ -25,12 +27,6 @@
 	function edit(): void {
 		editing = true;
 		dlg?.showModal();
-	}
-
-	// Turning the list on opens the editor; only its Save keeps it on.
-	function toggleOwn(): void {
-		if (a.own_games) void act.ownOff(a);
-		else edit();
 	}
 </script>
 
@@ -53,25 +49,18 @@
 	</div>
 	<div class="opt">
 		<div class="lbl">
-			<b id="og-{a.id}">{t('accounts.games_own_on')}<SaveMark mark={act.marks[fieldKey(a.id, 'own')]} /></b>
-			{#if a.own_games}
-				<small
-					>{tn('games.own_count', a.own_game_count)} ·
-					<button type="button" class="lnk" onclick={edit}>{t('games.edit_list')}</button></small
-				>
-			{:else}
-				<small>{t('accounts.games_shared_sub')}</small>
-			{/if}
+			<b id="gl-{a.id}">{t('accounts.game_list')}<NewPill since="2.5" /><SaveMark mark={act.marks[fieldKey(a.id, 'list')]} /></b>
+			<small
+				>{tn('games.count_games', a.game_count)}{#if a.skip_count > 0}{' '}· {t('games.skips', { n: a.skip_count })}{/if} ·
+				<button type="button" class="lnk" onclick={edit}>{t('games.skip_games')}</button></small
+			>
 		</div>
-		<button
-			type="button"
-			class="sw"
-			role="switch"
-			aria-checked={a.own_games || editing}
-			aria-labelledby="og-{a.id}"
-			disabled={act.marks[fieldKey(a.id, 'own')] === 'wait'}
-			onclick={toggleOwn}
-		></button>
+		<ListSelect
+			value={a.list_id}
+			label={t('games.list_for', { name: a.name })}
+			disabled={act.marks[fieldKey(a.id, 'list')] === 'wait'}
+			onpick={(id) => act.setList(a, id)}
+		/>
 	</div>
 	<div class="opt">
 		<div class="lbl">
@@ -122,7 +111,7 @@
 			account={a}
 			onsaved={() => {
 				dlg?.close();
-				void act.ownSaved(a);
+				void act.listSaved(a);
 			}}
 			oncancel={() => dlg?.close()}
 		/>
