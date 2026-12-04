@@ -198,3 +198,91 @@ func TestSecond_ServesStreak(t *testing.T) {
 		t.Fatalf("primary switched to b: %v", f.Calls)
 	}
 }
+
+// streakDropsCfg is a Twitch drop watch on x (campaign c1) with watch
+// streaks and the streaks during drops setting read from on.
+func streakDropsCfg(f *platformtest.Fake, on *atomic.Bool, channels ...string) func(*Config) {
+	f.Campaigns = []platform.Campaign{camp("c1", "Rust", "d1")}
+	f.Campaigns[0].Benefits[0].RequiredMinutes = 100000
+	f.Progress["d1"] = &platform.Progress{BenefitID: "d1"}
+	f.Streams["c1"] = []platform.Stream{{Channel: "x", ViewerCount: 9}}
+	return func(c *Config) {
+		secondCfg(f, nil, channels...)(c)
+		c.WatchStreak = func() bool { return true }
+		if on != nil {
+			c.StreakDuringDrops = on.Load
+		}
+	}
+}
+
+// #106: with streaks during drops on, a drop watch also watches a Points
+// watch channel owed its streak, marks it served after streakWatchFor and
+// stops that side watch, while the drop watch stays on x.
+func TestStreakDrops_ServesStreakBesideDrop(t *testing.T) {
+	shrinkExtra(t, time.Hour, time.Millisecond)
+	shrinkStreak(t, 30*time.Millisecond)
+	f := platformtest.NewFake()
+	setLive(f, "b", true)
+	r := newRunner(f, streakDropsCfg(f, onAtomic(true), "b"))
+	t.Cleanup(func() { r.stopWatch(context.Background()) })
+	steps(t, r, 2) // pick, start the drop watch on x
+	if s := r.Snapshot(); s.State != StateWatching || s.Channel != "x" {
+		t.Fatalf("%+v", s)
+	}
+	if !waitFor(func() bool {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		_, done := r.streakDone["b/bc-b"]
+		return done
+	}, time.Second) {
+		t.Fatalf("streak of b not served: %v", f.Calls)
+	}
+	if !waitFor(func() bool { return extraOf(r) == "" && hasCall(f, "Stop:b") }, time.Second) {
+		t.Fatalf("side watch on b did not stop once served: extra=%q calls=%v", extraOf(r), f.Calls)
+	}
+	if s := r.Snapshot(); s.State != StateWatching || s.Channel != "x" {
+		t.Fatalf("drop watch left x: %+v", s)
+	}
+	if hasCall(f, "Stop:x") {
+		t.Fatalf("drop watch stopped: %v", f.Calls)
+	}
+}
+
+// A served broadcast gets no side watch, and with the setting off or unset
+// the drop watch watches one channel.
+func TestStreakDrops_OnlyOwedBroadcasts(t *testing.T) {
+	shrinkExtra(t, time.Hour, time.Millisecond)
+	for name, on := range map[string]*atomic.Bool{"unset": nil, "off": onAtomic(false), "served": onAtomic(true)} {
+		f := platformtest.NewFake()
+		setLive(f, "b", true)
+		r := newRunner(f, streakDropsCfg(f, on, "b"))
+		if name == "served" {
+			r.mu.Lock()
+			r.markStreakLocked("b/bc-b", time.Now())
+			r.mu.Unlock()
+		}
+		steps(t, r, 2)
+		time.Sleep(30 * time.Millisecond)
+		if hasCall(f, "Start:b") || extraOf(r) != "" {
+			t.Fatalf("%s: side watch started: %v", name, f.Calls)
+		}
+		r.stopWatch(context.Background())
+	}
+}
+
+// Watch streaks off: streaks during drops does nothing.
+func TestStreakDrops_NeedsWatchStreak(t *testing.T) {
+	shrinkExtra(t, time.Hour, time.Millisecond)
+	f := platformtest.NewFake()
+	setLive(f, "b", true)
+	r := newRunner(f, func(c *Config) {
+		streakDropsCfg(f, onAtomic(true), "b")(c)
+		c.WatchStreak = func() bool { return false }
+	})
+	t.Cleanup(func() { r.stopWatch(context.Background()) })
+	steps(t, r, 2)
+	time.Sleep(30 * time.Millisecond)
+	if hasCall(f, "Start:b") {
+		t.Fatalf("side watch without watch streaks: %v", f.Calls)
+	}
+}

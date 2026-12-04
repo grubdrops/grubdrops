@@ -4,6 +4,10 @@ All notable changes to GrubDrops.
 
 ## [Unreleased]
 
+### Added
+
+- **Streaks during drops (#106).** A new Engine switch, Streaks during drops (Twitch only, off by default, needs Watch streaks). While a drop is being watched, a Points watch channel whose new stream is still owed its watch streak is watched on the side, through the second-channel machinery, for the streak's 7 minutes; the broadcast is then marked served and the side watch stops or moves to the next channel owed one. The drop watch keeps its channel and never stops. `GET/PUT /api/settings` gain `streak_during_drops`.
+
 ## [2.4.2] — 2026-11-28
 
 ### Added

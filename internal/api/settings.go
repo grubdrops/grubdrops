@@ -114,6 +114,9 @@ type settingsBody struct {
 	// SecondStream makes a Twitch Points watch watch a second channel too.
 	// Read live.
 	SecondStream bool `json:"second_stream"`
+	// StreakDuringDrops lets a Twitch drop watch also watch a Points watch
+	// channel owed its watch streak (needs WatchStreak). Read live.
+	StreakDuringDrops bool `json:"streak_during_drops"`
 	// KickDailyReward claims the Kick daily reward once it is ready. Read at
 	// each check.
 	KickDailyReward bool `json:"kick_daily_reward"`
@@ -231,6 +234,9 @@ func (s *server) loadSettings(ctx context.Context) (settingsBody, error) {
 		return b, err
 	}
 	if b.SecondStream, err = st.SecondStream(ctx); err != nil {
+		return b, err
+	}
+	if b.StreakDuringDrops, err = st.StreakDuringDrops(ctx); err != nil {
 		return b, err
 	}
 	if b.KickDailyReward, err = st.KickDailyReward(ctx); err != nil {
@@ -358,6 +364,7 @@ type settingsPut struct {
 	FollowRaids     *bool `json:"follow_raids"`
 	WatchStreak     *bool `json:"watch_streak"`
 	SecondStream    *bool `json:"second_stream"`
+	StreakDrops     *bool `json:"streak_during_drops"`
 	KickDailyReward *bool `json:"kick_daily_reward"`
 	ExpShareCatalog *bool `json:"exp_share_catalog"`
 	// ShareCatalogAvailable is accepted so a client can send the GET body
@@ -531,6 +538,11 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, "internal")
 		return
 	}
+	oldStreakDrops, err := st.StreakDuringDrops(ctx)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "internal")
+		return
+	}
 	if err := s.applySettings(ctx, req, newSleep); err != nil {
 		slog.Warn("settings save", "kind", "error", "err", err)
 		writeErr(w, http.StatusInternalServerError, "internal")
@@ -562,6 +574,9 @@ func (s *server) putSettings(w http.ResponseWriter, r *http.Request) {
 	raidsMoved := req.FollowRaids != nil && *req.FollowRaids != oldRaids
 	// So is the second channel.
 	secondMoved := req.SecondStream != nil && *req.SecondStream != oldSecond
+	// And streaks during drops: a running drop watch gains or drops its
+	// streak-only second watch.
+	secondMoved = secondMoved || (req.StreakDrops != nil && *req.StreakDrops != oldStreakDrops)
 	if (sleepMoved || raidsMoved || secondMoved) && s.d.Pool != nil {
 		s.d.Pool.SettingsChangedAll()
 	}
@@ -689,6 +704,11 @@ func (s *server) applyEngineSettings(ctx context.Context, req settingsPut) error
 	}
 	if req.SecondStream != nil {
 		if err := st.SetSecondStream(ctx, *req.SecondStream); err != nil {
+			return err
+		}
+	}
+	if req.StreakDrops != nil {
+		if err := st.SetStreakDuringDrops(ctx, *req.StreakDrops); err != nil {
 			return err
 		}
 	}

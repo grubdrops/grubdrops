@@ -373,6 +373,8 @@
   "settings.follow_raids_sub": "Twitch only. Joins raids after a short random delay. Keeps watching the same channel.",
   "settings.watch_streak": "Watch streaks",
   "settings.watch_streak_sub": "Twitch only. When a Points watch channel starts a new stream, watches it for a few minutes first to keep the watch streak, then goes back to the list order. Drops still come first.",
+  "settings.streak_during_drops": "Streaks during drops",
+  "settings.streak_during_drops_sub": "Twitch only, needs Watch streaks. While a drop is being watched, a Points watch channel that starts a new stream is also watched on the side for a few minutes to keep the watch streak. The drop watch does not stop.",
   "settings.second_stream": "Second channel",
   "settings.second_stream_sub": "Twitch only. A Points watch also watches the next live Points watch channel, since Twitch credits channel points on two channels at once. Drops still use one channel.",
   "settings.experimental": "Experimental",

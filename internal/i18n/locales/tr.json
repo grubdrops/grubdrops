@@ -373,6 +373,8 @@
   "settings.follow_raids_sub": "Yalnızca Twitch. Kısa rastgele bir beklemeden sonra baskınlara katılır. Aynı kanalı izlemeye devam eder.",
   "settings.watch_streak": "İzleme serileri",
   "settings.watch_streak_sub": "Yalnızca Twitch. Bir Points watch kanalı yeni yayına başladığında, izleme serisini korumak için önce birkaç dakika onu izler, sonra liste sırasına döner. Drop'lar yine önce gelir.",
+  "settings.streak_during_drops": "Droplar sırasında seriler",
+  "settings.streak_during_drops_sub": "Yalnızca Twitch, İzleme serileri açık olmalı. Bir drop izlenirken yeni yayın başlatan bir Points watch kanalı da birkaç dakika yan tarafta izlenir, böylece izleme serisi korunur. Drop izlemesi durmaz.",
   "settings.second_stream": "İkinci kanal",
   "settings.second_stream_sub": "Yalnızca Twitch. Twitch aynı anda iki kanalda kanal puanı verdiği için Points watch, canlı olan bir sonraki Points watch kanalını da izler. Drop'lar yine tek kanal kullanır.",
   "settings.experimental": "Deneysel",

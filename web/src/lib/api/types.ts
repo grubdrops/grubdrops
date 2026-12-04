@@ -471,6 +471,8 @@ export interface Settings {
 	watch_streak: boolean;
 	/** Twitch: a Points watch also watches the next live Points watch channel. Off by default. */
 	second_stream: boolean;
+	/** Twitch: a drop watch also watches a Points watch channel owed its watch streak, for a few minutes. Needs watch_streak. Off by default. */
+	streak_during_drops: boolean;
 	/** Experimental: Kick accounts claim their daily reward. Off by default. */
 	kick_daily_reward: boolean;
 	/** Experimental: TV-login Twitch accounts also mine the Android catalog. Off by default. */
@@ -525,6 +527,7 @@ export interface SettingsPatch {
 	follow_raids?: boolean;
 	watch_streak?: boolean;
 	second_stream?: boolean;
+	streak_during_drops?: boolean;
 	kick_daily_reward?: boolean;
 	exp_share_catalog?: boolean;
 	proxy_enabled?: boolean;

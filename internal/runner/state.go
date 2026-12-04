@@ -124,6 +124,11 @@ type Config struct {
 	// Points watch channel (extra.go). Read live; nil = off.
 	// SettingsChanged applies a change to the running watch.
 	SecondStream func() bool
+	// StreakDuringDrops gives a Twitch drop watch a streak-only second
+	// watch: a live Points watch channel still owed its watch streak is
+	// watched beside the drop for streakWatchFor (extra.go). Needs
+	// WatchStreak. Read live; nil = off.
+	StreakDuringDrops func() bool
 	// KickDailyReward turns the daily reward claim (daily_reward.go) on when
 	// the backend is a platform.DailyRewardClaimer. Read at each check; nil =
 	// off.
