@@ -38,6 +38,7 @@
 	import { refreshLabel } from '$lib/cooldown';
 	import { createRefresh } from '$lib/refresh.svelte';
 	import AddChannel from './AddChannel.svelte';
+	import Subs from './Subs.svelte';
 	import PointsModePicker from '$lib/components/PointsMode.svelte';
 
 	/**
@@ -372,6 +373,8 @@
 	{#if hasPoints && rows.length}<p class="legend">{t('points.legend')}</p>{/if}
 
 	{#if live.forceWatch !== null}<AddChannel {tab} {list} label={LABEL} onadd={add} />{/if}
+
+	<Subs {tab} accounts={accts} />
 </PageHead>
 
 <style>

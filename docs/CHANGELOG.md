@@ -4,6 +4,14 @@ All notable changes to GrubDrops.
 
 ## [Unreleased]
 
+### Added
+
+- **Subscriptions panel.** The Points page has a "Subscriptions & follows" section. For each Twitch and Kick account it lists the active subscriptions with their kind (paid, Prime or gift, with the gifter's name) and when they end or renew. Twitch reads `currentUser.subscriptionBenefits`; Kick reads `/api/v2/user/subscriptions` (a gifted sub sits in `new_gifts`). The list is cached for 10 minutes; "Check again" reads it now. New `GET /api/subscriptions` (`?refresh=1` skips the cache).
+- **Sync followed channels.** A per-account switch, Twitch and Kick, off by default. Every 6 hours, and when turned on, the channels the account follows go to the bottom of the Points watch list, ticked for that account, so the channels already placed keep their rank. A channel the sync added is taken back when the account unfollows it; a channel the user removes from the list stays out until it is unfollowed and followed again; a channel the user ticked by hand is never touched. Turning the switch off keeps the synced channels as ordinary entries. Twitch reads the `ChannelFollows` persisted query, Kick `/api/v2/channels/followed`. New `PUT /api/accounts/{id}/sync-follows` takes `{on}`.
+- **Renew with Prime.** A per-account Twitch field: the channel the monthly Prime credit renews, empty for off. GrubDrops arms a timer for when the running Prime sub ends (recomputed at every start), then checks `canPrimeSubscribe` and spends the credit with `spendSubscriptionCredit`, retrying every hour until Twitch gives the credit back. It never spends twice within 24 hours. A renewal is sent as a claim notification, a failure as an error. New `PUT /api/accounts/{id}/prime-channel` takes `{channel}`.
+
+These settings live in the KV table (`account:<id>:sync_follows`, `:follow_sync`, `:prime_channel`, `:prime_state`); no migration.
+
 ## [2.4.2] — 2026-11-28
 
 ### Added

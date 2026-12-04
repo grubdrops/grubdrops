@@ -77,6 +77,10 @@ type Deps struct {
 	PointsEvery   time.Duration
 	PointsRefresh func() (bool, time.Duration)
 
+	// Subs: subscriptions, followed-channel sync and Prime renewal. Nil
+	// serves 503.
+	Subs SubsService
+
 	// RewardCodes: Twitch reward codes, decrypted for the admin. Nil serves 503.
 	RewardCodes *store.RewardCodes
 
@@ -196,6 +200,7 @@ func (s *server) routesProtected(r chi.Router) {
 	s.routesScan(r)
 	s.routesForceWatch(r)
 	s.routesPoints(r)
+	s.routesSubs(r)
 	s.routesRewards(r)
 	s.routesNeedsLink(r)
 	s.routesNotifications(r)

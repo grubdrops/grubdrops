@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"sort"
+	"sync"
 	"time"
 
 	"github.com/grubdrops/grubdrops/internal/store/gen"
@@ -32,6 +33,9 @@ type ForceChannel struct {
 type ForceWatch struct {
 	DB *sql.DB
 	Q  *gen.Queries
+	// Edit serializes read-modify-write edits of the list (the panel save
+	// and the follow sync), so neither overwrites the other.
+	Edit sync.Mutex
 }
 
 func NewForceWatch(db *sql.DB, q *gen.Queries) *ForceWatch { return &ForceWatch{DB: db, Q: q} }
@@ -69,6 +73,18 @@ func (f *ForceWatch) ForAccount(ctx context.Context, accountID string) ([]string
 		rows = []string{}
 	}
 	return rows, nil
+}
+
+// ValidForceChannel reports whether name is a channel the list can hold on
+// platform.
+func ValidForceChannel(platform, name string) bool {
+	switch platform {
+	case "twitch":
+		return twitchChannelRe.MatchString(name)
+	case "kick":
+		return kickChannelRe.MatchString(name)
+	}
+	return false
 }
 
 func forceInvalid(format string, args ...any) error {
