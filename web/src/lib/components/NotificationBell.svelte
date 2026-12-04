@@ -480,7 +480,7 @@
 	/* Segmented tabs under the title, three equal parts so they fit 360px and a phone. */
 	.tabs {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(3, minmax(min-content, 1fr));
 		gap: 2px;
 		margin: 0 10px 8px;
 		padding: 2px;
@@ -491,10 +491,10 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		gap: 6px;
+		gap: 4px;
 		min-width: 0;
 		height: 28px;
-		padding: 0 6px;
+		padding: 0 4px;
 		border: 0;
 		border-radius: 6px;
 		background: none;

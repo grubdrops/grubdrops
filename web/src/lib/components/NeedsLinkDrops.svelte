@@ -232,6 +232,7 @@
 	}
 	.what {
 		min-width: 0;
+		max-width: 100%;
 	}
 	.t {
 		font-size: 13px;
@@ -248,6 +249,11 @@
 		gap: 8px;
 		margin-top: 3px;
 		flex-wrap: wrap;
+	}
+	.c > span {
+		min-width: 0;
+		max-width: 100%;
+		overflow-wrap: anywhere;
 	}
 	.acct {
 		display: inline-flex;

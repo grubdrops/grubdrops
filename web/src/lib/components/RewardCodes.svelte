@@ -156,6 +156,11 @@
 		margin-top: 3px;
 		flex-wrap: wrap;
 	}
+	.c > span {
+		min-width: 0;
+		max-width: 100%;
+		overflow-wrap: anywhere;
+	}
 	.acct {
 		display: inline-flex;
 		align-items: center;

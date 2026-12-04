@@ -191,6 +191,7 @@
 			grid-template-columns: auto minmax(0, 1fr);
 			grid-template-rows: 48px 44px;
 			column-gap: 8px;
+			row-gap: 0;
 		}
 		.brand span {
 			display: inline;

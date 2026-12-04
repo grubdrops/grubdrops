@@ -72,6 +72,7 @@
 		display: grid;
 		grid-template-columns: auto 1fr;
 		align-items: center;
+		align-content: start;
 		gap: 2px 10px;
 		text-align: left;
 		font: inherit;

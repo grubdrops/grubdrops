@@ -30,7 +30,7 @@
 	}
 	@media (max-width: 720px) {
 		.toast {
-			top: var(--toast-top-phone, 60px);
+			top: var(--toast-top-phone, calc(var(--top-h) + 8px));
 			left: 16px;
 			right: 16px;
 			max-width: none;

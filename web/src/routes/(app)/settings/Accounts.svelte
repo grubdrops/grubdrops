@@ -478,6 +478,15 @@
 	.acct.on {
 		background: var(--surface-2);
 	}
+	/* Beside the side nav the row is too narrow for the status and the button, so let them wrap rather than crush the name. */
+	@media (min-width: 721px) {
+		.acct {
+			flex-wrap: wrap;
+		}
+		.acct .who {
+			min-width: 140px;
+		}
+	}
 	.who {
 		flex: 1;
 		min-width: 0;

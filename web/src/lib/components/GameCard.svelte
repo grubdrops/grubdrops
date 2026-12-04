@@ -224,7 +224,9 @@
 		font-size: 15px;
 		font-weight: 600;
 		letter-spacing: -0.01em;
-		white-space: nowrap;
+		min-width: 0;
+		max-width: 100%;
+		overflow-wrap: anywhere;
 	}
 	.state {
 		font-size: 12px;
@@ -234,10 +236,13 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		white-space: nowrap;
+		white-space: normal;
+		max-width: 100%;
+		overflow-wrap: anywhere;
 	}
 	.state::before {
 		content: '';
+		flex: none;
 		width: 6px;
 		height: 6px;
 		border-radius: 50%;
@@ -448,10 +453,15 @@
 		color: var(--amber);
 		font-size: 12px;
 	}
+	.link-l span {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
 	.idle-l {
 		margin: 10px 0 0;
 		color: var(--t2);
 		font-size: 13px;
+		overflow-wrap: anywhere;
 	}
 	.summ {
 		display: flex;

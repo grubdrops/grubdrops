@@ -375,6 +375,7 @@
 	.settings :global(.lbl) {
 		flex: 1;
 		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 	.settings :global(.lbl b) {
 		display: block;
@@ -552,6 +553,7 @@
 	.settings :global(.card-body) {
 		padding: 14px 16px;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 12px;
 	}
 	.settings :global(.card-body + .card-body) {
@@ -692,6 +694,9 @@
 			flex-wrap: wrap;
 			padding: 12px 14px;
 		}
+		.settings :global(.lbl) {
+			flex: 1 1 180px;
+		}
 		.settings :global(.two) {
 			grid-template-columns: 1fr;
 		}
@@ -709,10 +714,10 @@
 			height: 40px;
 		}
 	}
+	.settings :global(.inline.wrap) {
+		flex-wrap: wrap;
+	}
 	@media (max-width: 420px) {
-		.settings :global(.inline.wrap) {
-			flex-wrap: wrap;
-		}
 		.settings :global(.inline.wrap .btn) {
 			width: 100%;
 			justify-content: center;

@@ -138,6 +138,7 @@
 		margin: 0;
 		padding: 0 0 0 16px;
 		font-size: 13px;
+		overflow-wrap: anywhere;
 		display: grid;
 		gap: 3px;
 	}
