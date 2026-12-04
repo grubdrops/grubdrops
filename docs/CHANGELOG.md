@@ -4,6 +4,11 @@ All notable changes to GrubDrops.
 
 ## [Unreleased]
 
+### Added
+
+- **Shared list, except… (#105).** An account's game list has a second mode beside its own list: the shared list without a few games. In the "Games for <account>" dialog, pick "Shared list, except…" and mark the games to skip; games added to the shared list later reach the account too, in the shared order. The rail and the account panel read "Shared list minus N games". Stored as `own_games = 2`, the skipped games in `account_games`; no migration. `GET /api/accounts` gains `games_mode` (`shared`, `own` or `except`; `own_games` stays true only for `own`), `GET/PUT /api/accounts/{id}/games` gain `mode`, which wins over `own` when sent.
+- **Copy and clear in the own list editor (#105).** "Copy shared list" replaces the draft with the shared list, "Clear all" empties it, a note says when the draft was copied and is not saved yet, and Save shows how many games the account will mine.
+
 ## [2.4.2] — 2026-11-28
 
 ### Added

@@ -500,6 +500,9 @@ func TestRoster_GamesForOwnList(t *testing.T) {
 	assert.Equal(t, []string{"Valorant"}, names(), "flag on: the account's own list")
 	require.NoError(t, e.ro.own.Set(e.ctx, "a1", true, []string{}))
 	assert.Empty(t, names(), "own list empty: nothing to mine")
+	require.NoError(t, e.ro.chosen.Set(e.ctx, []string{ids["Rust"], ids["Valorant"]}))
+	require.NoError(t, e.ro.own.SetMode(e.ctx, "a1", store.GamesExcept, []string{ids["Rust"]}))
+	assert.Equal(t, []string{"Valorant"}, names(), "except mode: the global list without the account's games")
 }
 
 // Runner settings are read once and cached until a settings save drops them.

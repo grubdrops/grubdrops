@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { api } from '$lib/app';
+	import { gamesMode } from '$lib/account-games';
 	import type { Account } from '$lib/api/types';
 	import PlatformMark from '$lib/components/PlatformMark.svelte';
 	import { t, tn } from '$lib/i18n/index.svelte';
@@ -12,7 +13,8 @@
 	 * to the shared list and keeps the stored list for next time.
 	 */
 	const live = getLive();
-	const onShared = $derived(live.accounts.filter((a) => !a.own_games).length);
+	// Except-mode accounts follow the shared list too.
+	const onShared = $derived(live.accounts.filter((a) => gamesMode(a) !== 'own').length);
 	const sharedGames = $derived(live.games?.games.length ?? 0);
 
 	let editing = $state<Account | null>(null);
@@ -35,7 +37,7 @@
 	}
 
 	async function toggle(a: Account): Promise<void> {
-		if (!a.own_games) {
+		if (gamesMode(a) === 'shared') {
 			edit(a);
 			return;
 		}
@@ -73,9 +75,14 @@
 				<PlatformMark platform={a.platform} />
 				<span class="who">
 					<b>{a.name}</b>
-					{#if a.own_games}
+					{#if gamesMode(a) === 'own'}
 						<small class="own"
 							>{tn('games.own_count', a.own_game_count)} ·
+							<button type="button" class="lnk" onclick={() => edit(a)}>{t('games.edit_list')}</button></small
+						>
+					{:else if gamesMode(a) === 'except'}
+						<small class="own"
+							>{tn('games.except_count', a.own_game_count)} ·
 							<button type="button" class="lnk" onclick={() => edit(a)}>{t('games.edit_list')}</button></small
 						>
 					{:else}
@@ -87,7 +94,7 @@
 					type="button"
 					class="sw"
 					role="switch"
-					aria-checked={a.own_games || editing?.id === a.id}
+					aria-checked={gamesMode(a) !== 'shared' || editing?.id === a.id}
 					aria-label={t('games.own_for', { name: a.name })}
 					disabled={busy === a.id}
 					onclick={() => toggle(a)}

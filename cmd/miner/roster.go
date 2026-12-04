@@ -422,16 +422,24 @@ func (ro *roster) builder(a gen.Account) runner.Builder {
 }
 
 // gamesFor is the ranked game list the account mines: its own list while
-// own_games is on, else the global chosen list. A failed read logs and gives
+// own_games is on, the global chosen list without its excluded games in
+// except mode, else the global chosen list. A failed read logs and gives
 // an empty list, which idles the runner as no_games.
 func (ro *roster) gamesFor(ctx context.Context, a gen.Account) []plan.Game {
 	var (
 		list []store.ChosenGame
 		err  error
 	)
-	if a.OwnGames != 0 && ro.own != nil {
+	switch {
+	case store.GamesMode(a.OwnGames) == store.GamesOwn && ro.own != nil:
 		list, err = ro.own.List(ctx, a.ID)
-	} else {
+	case store.GamesMode(a.OwnGames) == store.GamesExcept && ro.own != nil:
+		var shared, excluded []store.ChosenGame
+		if shared, err = ro.chosen.List(ctx); err == nil {
+			excluded, err = ro.own.List(ctx, a.ID)
+			list = store.Except(shared, excluded)
+		}
+	default:
 		list, err = ro.chosen.List(ctx)
 	}
 	if err != nil {
@@ -717,7 +725,8 @@ func (ro *roster) gamesChanged() {
 		if ro.ctx.Err() != nil {
 			return
 		}
-		if !all && a.OwnGames != 0 && ro.own != nil {
+		// Except-mode accounts follow the shared list, so they reload too.
+		if !all && store.GamesMode(a.OwnGames) == store.GamesOwn && ro.own != nil {
 			continue
 		}
 		if pointsModeOf(a) == platform.PointsOnly {

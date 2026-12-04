@@ -1,4 +1,5 @@
 import type {
+	GamesMode,
 	Account,
 	AccountAuth,
 	AccountGame,
@@ -145,7 +146,8 @@ export interface Api {
 	restartAccount(id: string): Promise<void>;
 	accountGames(id: string): Promise<AccountGames>;
 	/** games null keeps the stored list. */
-	setAccountGames(id: string, own: boolean, games: AccountGame[] | null): Promise<AccountGames>;
+	/** mode, when given, wins over own: except keeps the shared list without games. */
+	setAccountGames(id: string, own: boolean, games: AccountGame[] | null, mode?: GamesMode): Promise<AccountGames>;
 	/** A consistent copy of the database, as a file to save. */
 	snapshot(): Promise<{ blob: Blob; name: string }>;
 	health(filter: 'all' | 'problems' | 'claims'): Promise<Health>;
@@ -319,8 +321,12 @@ export function createClient(opts: ClientOpts): Api {
 		checkLogin: (id) => post(`/api/accounts/${enc(id)}/check-login`),
 		restartAccount: (id) => post(`/api/accounts/${enc(id)}/restart`),
 		accountGames: (id) => get(`/api/accounts/${enc(id)}/games`),
-		setAccountGames: (id, own, games) =>
-			send('PUT', `/api/accounts/${enc(id)}/games`, games === null ? { own } : { own, games }) as Promise<AccountGames>,
+		setAccountGames: (id, own, games, mode) =>
+			send('PUT', `/api/accounts/${enc(id)}/games`, {
+				own,
+				...(mode ? { mode } : {}),
+				...(games === null ? {} : { games })
+			}) as Promise<AccountGames>,
 		settings: () => get('/api/settings'),
 		saveSettings: (p, keepalive = false) => send('PUT', '/api/settings', p, true, false, keepalive) as Promise<Settings>,
 		notifyTest: (target) => post(`/api/settings/notify-test${target ? `?target=${target}` : ''}`),

@@ -943,5 +943,18 @@
   "oidc.full_guide": "Full guide",
   "settings.oidc_off": "OIDC not enabled",
   "settings.expand_advanced": "Expand advanced settings",
-  "settings.expand_advanced_sub": "Keeps every Advanced section open, so Ctrl+F finds them. This browser only."
+  "settings.expand_advanced_sub": "Keeps every Advanced section open, so Ctrl+F finds them. This browser only.",
+  "accounts.games_mode": "Game list",
+  "accounts.games_mode_own": "Own list",
+  "accounts.games_mode_except": "Shared list, except…",
+  "accounts.games_except_sub": "Mines the shared list in its order, without the games marked Skipped. Games added to the shared list later reach this account too.",
+  "accounts.games_except_empty": "The shared list is empty.",
+  "accounts.games_included": "Mined",
+  "accounts.games_excluded": "Skipped",
+  "accounts.games_copy_shared": "Copy shared list",
+  "accounts.games_clear": "Clear all",
+  "accounts.games_prefilled": "Copied from the shared list. Save to keep it.",
+  "accounts.games_save_n": "Save ({n})",
+  "games.except_count.one": "Shared list minus {n} game",
+  "games.except_count.other": "Shared list minus {n} games"
 }
