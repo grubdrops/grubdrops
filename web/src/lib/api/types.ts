@@ -663,3 +663,54 @@ export interface NotificationsEvent {
 	item?: AppNotification;
 	read?: boolean;
 }
+
+export type SubKind = 'paid' | 'prime' | 'gift';
+
+export interface Sub {
+	channel: string;
+	display_name: string;
+	tier: string;
+	kind: SubKind;
+	gifter: string;
+	ends_at: string | null;
+	renews_at: string | null;
+}
+
+export interface FollowSync {
+	on: boolean;
+	added: number;
+	at: string | null;
+	error: string;
+}
+
+export type PrimeStatus =
+	| 'off'
+	| 'waiting'
+	| 'retrying'
+	| 'unavailable'
+	| 'no_prime'
+	| 'no_channel'
+	| 'renewed'
+	| 'error'
+	| 'no_session'
+	| '';
+
+export interface PrimeRenewal {
+	channel: string;
+	status: PrimeStatus;
+	error: string;
+	next: string | null;
+	last_spend: string | null;
+	last_channel: string;
+	checked_at: string | null;
+}
+
+export interface AccountSubs {
+	account_id: string;
+	platform: Platform;
+	subs: Sub[];
+	error: string;
+	fetched_at: string | null;
+	follow: FollowSync;
+	prime: PrimeRenewal | null;
+}
