@@ -62,6 +62,10 @@ type PubSubHandlers struct {
 	// channel announced a raid. Twitch repeats the event while the
 	// raid counts down, so the receiver dedupes on raidID.
 	OnRaid func(channelID, raidID string)
+	// OnWatchStreak fires for a `points-earned` message on
+	// `community-points-user-v1.<user_id>` whose reason is WATCH_STREAK:
+	// the account's watch streak on channelID landed.
+	OnWatchStreak func(channelID string)
 }
 
 // PubSubClient holds one WebSocket connection and the topics LISTENed
@@ -323,6 +327,8 @@ func (p *PubSubClient) dispatch(topic string, payload []byte) {
 		return
 	case startsWith(topic, "raid."):
 		p.dispatchRaid(topic, payload)
+	case startsWith(topic, "community-points-user-v1."):
+		p.dispatchCommunityPoints(payload)
 	default:
 		slog.Debug("pubsub unhandled topic", "topic", topic)
 	}
@@ -463,6 +469,37 @@ func (p *PubSubClient) dispatchRaid(topic string, payload []byte) {
 	}
 }
 
+// dispatchCommunityPoints decodes a community-points-user-v1 payload and
+// reports a watch streak landing. Only points-earned with reason
+// WATCH_STREAK counts; plain watch points (WATCH) and the other message
+// types are ignored.
+func (p *PubSubClient) dispatchCommunityPoints(payload []byte) {
+	var env struct {
+		Type string `json:"type"`
+		Data struct {
+			ChannelID string `json:"channel_id"`
+			PointGain struct {
+				ChannelID  string `json:"channel_id"`
+				ReasonCode string `json:"reason_code"`
+			} `json:"point_gain"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(payload, &env); err != nil {
+		slog.Debug("pubsub community points decode failed", "err", err)
+		return
+	}
+	if env.Type != "points-earned" || env.Data.PointGain.ReasonCode != "WATCH_STREAK" {
+		return
+	}
+	channelID := env.Data.PointGain.ChannelID
+	if channelID == "" {
+		channelID = env.Data.ChannelID
+	}
+	if channelID != "" && p.handlers.OnWatchStreak != nil {
+		p.handlers.OnWatchStreak(channelID)
+	}
+}
+
 // dispatchPlaybackEvent decodes video-playback-by-id payloads. Topic
 // is `video-playback-by-id.<channel_id>`; extract the ID from topic so
 // the watcher can correlate.
@@ -535,4 +572,10 @@ func TopicRaid(channelID string) string {
 // stream — includes user_drop_reward_reminder among many others.
 func TopicOnsiteNotifications(userID int64) string {
 	return "onsite-notifications." + strconv.FormatInt(userID, 10)
+}
+
+// TopicCommunityPointsUser reports the user's channel points events,
+// among them the points a watch streak earns.
+func TopicCommunityPointsUser(userID int64) string {
+	return "community-points-user-v1." + strconv.FormatInt(userID, 10)
 }

@@ -29,6 +29,7 @@ func (s *server) routesAccounts(r chi.Router) {
 	r.Delete("/accounts/{id}", s.deleteAccount)
 	r.Put("/accounts/{id}/enabled", s.setAccountEnabled)
 	r.Put("/accounts/{id}/skip-sleep", s.setAccountSkipSleep)
+	r.Put("/accounts/{id}/streaks-over-drops", s.setAccountStreaksOverDrops)
 	r.Put("/accounts/{id}/points-mode", s.setAccountPointsMode)
 	r.Post("/accounts/{id}/twitch/device", s.twitchDeviceStart)
 	r.Get("/accounts/{id}/twitch/device", s.twitchDeviceStatus)
@@ -49,20 +50,23 @@ type accountAuthJSON struct {
 }
 
 type accountJSON struct {
-	ID           string           `json:"id"`
-	Platform     string           `json:"platform"`
-	Name         string           `json:"name"`          // custom name, else the platform name
-	PlatformName string           `json:"platform_name"` // the platform login
-	AvatarURL    string           `json:"avatar_url"`
-	State        string           `json:"state"`
-	NeedsLogin   bool             `json:"needs_login"`
-	Enabled      bool             `json:"enabled"`     // false: paused, the runner idles
-	ListID       *string          `json:"list_id"`     // the named list it mines, null = the shared list
-	GameCount    int              `json:"game_count"`  // games it mines: its list minus its skips
-	SkipCount    int              `json:"skip_count"`  // its skips that are on its list
-	SkipSleep    bool             `json:"skip_sleep"`  // true: ignores the sleep window
-	PointsMode   string           `json:"points_mode"` // off, drops_points or points_only
-	Auth         *accountAuthJSON `json:"auth"`        // null until a check has run
+	ID           string  `json:"id"`
+	Platform     string  `json:"platform"`
+	Name         string  `json:"name"`          // custom name, else the platform name
+	PlatformName string  `json:"platform_name"` // the platform login
+	AvatarURL    string  `json:"avatar_url"`
+	State        string  `json:"state"`
+	NeedsLogin   bool    `json:"needs_login"`
+	Enabled      bool    `json:"enabled"`     // false: paused, the runner idles
+	ListID       *string `json:"list_id"`     // the named list it mines, null = the shared list
+	GameCount    int     `json:"game_count"`  // games it mines: its list minus its skips
+	SkipCount    int     `json:"skip_count"`  // its skips that are on its list
+	SkipSleep    bool    `json:"skip_sleep"`  // true: ignores the sleep window
+	PointsMode   string  `json:"points_mode"` // off, drops_points or points_only
+	// StreaksOverDrops true: a Twitch drop watch may leave for a Points
+	// watch channel owed its watch streak, then come back.
+	StreaksOverDrops bool             `json:"streaks_over_drops"`
+	Auth             *accountAuthJSON `json:"auth"` // null until a check has run
 }
 
 // checkedAt is nil when no check has run.
@@ -117,6 +121,8 @@ func (s *server) listAccounts(w http.ResponseWriter, r *http.Request) {
 			ListID:     listIDPtr(a.ListID),
 			SkipSleep:  a.SkipSleep != 0,
 			PointsMode: a.PointsMode,
+
+			StreaksOverDrops: a.StreaksOverDrops != 0,
 		}
 		if c, ok := counts[a.ID]; ok {
 			item.GameCount, item.SkipCount = c.Games, c.Skips
@@ -320,6 +326,38 @@ func (s *server) setAccountSkipSleep(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.d.Q.SetAccountSkipSleep(r.Context(), gen.SetAccountSkipSleepParams{
 		SkipSleep: v, UpdatedAt: time.Now().Unix(), ID: id,
+	}); err != nil {
+		writeErr(w, http.StatusInternalServerError, "internal")
+		return
+	}
+	s.accountSettingsChanged(id)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// setAccountStreaksOverDrops turns Streaks over drops on or off for the
+// account. The runner reads it live: a drop watch looks at its next tick, and
+// a streak watch already running ends as usual.
+func (s *server) setAccountStreaksOverDrops(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	var body struct {
+		StreaksOverDrops *bool `json:"streaks_over_drops"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	if body.StreaksOverDrops == nil {
+		writeErr(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	if _, ok := s.account(w, r, id); !ok {
+		return
+	}
+	var v int64
+	if *body.StreaksOverDrops {
+		v = 1
+	}
+	if err := s.d.Q.SetAccountStreaksOverDrops(r.Context(), gen.SetAccountStreaksOverDropsParams{
+		StreaksOverDrops: v, UpdatedAt: time.Now().Unix(), ID: id,
 	}); err != nil {
 		writeErr(w, http.StatusInternalServerError, "internal")
 		return

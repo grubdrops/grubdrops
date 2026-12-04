@@ -249,8 +249,11 @@ func TestRoster_AccountSettingsChangedKeepsWatch(t *testing.T) {
 	}))
 	e.ro.accountSettingsChanged("a1")
 	e.pointsOn(t, "a1")
+	require.NoError(t, e.q.SetAccountStreaksOverDrops(e.ctx, gen.SetAccountStreaksOverDropsParams{
+		StreaksOverDrops: 1, UpdatedAt: time.Now().Unix(), ID: "a1",
+	}))
 	e.ro.accountSettingsChanged("a1")
-	assert.Equal(t, liveFlags{skipSleep: true, points: platform.PointsDropsPoints},
+	assert.Equal(t, liveFlags{skipSleep: true, points: platform.PointsDropsPoints, streaksOverDrops: true},
 		e.ro.flags.get(gen.Account{ID: "a1"}), "the live flags follow the row")
 	time.Sleep(100 * time.Millisecond)
 

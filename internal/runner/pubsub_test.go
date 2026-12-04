@@ -59,7 +59,7 @@ func TestPubSub_RegisteredBeforeFirstCall(t *testing.T) {
 	bootstrapPS(t, p)
 	h := hooksOf(t, p)
 	if h.OnDropProgress == nil || h.OnDropClaim == nil || h.OnStreamDown == nil ||
-		h.OnStreamUp == nil || h.OnRewardCode == nil {
+		h.OnStreamUp == nil || h.OnRewardCode == nil || h.OnRaid == nil || h.OnWatchStreak == nil {
 		t.Fatalf("hooks incomplete: %+v", h)
 	}
 	h.OnStreamUp("42") // no-op, must not panic

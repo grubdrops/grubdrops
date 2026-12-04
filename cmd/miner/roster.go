@@ -216,12 +216,13 @@ func (n *accountNames) replace(accts []gen.Account) {
 // liveFlags are the account settings a runner reads live, so a change
 // applies without a rebuild.
 type liveFlags struct {
-	skipSleep bool
-	points    platform.PointsMode
+	skipSleep        bool
+	points           platform.PointsMode
+	streaksOverDrops bool
 }
 
 func flagsOf(a gen.Account) liveFlags {
-	return liveFlags{skipSleep: a.SkipSleep != 0, points: pointsModeOf(a)}
+	return liveFlags{skipSleep: a.SkipSleep != 0, points: pointsModeOf(a), streaksOverDrops: a.StreaksOverDrops != 0}
 }
 
 // pointsModeOf is the points mode account a runs with: its stored mode on
@@ -502,6 +503,7 @@ func (ro *roster) runnerConfig(ctx context.Context, a gen.Account, b platform.Ba
 		ForceChannels:         ro.forceChannelsFor(a),
 		ForceLookup:           ro.forceLookupFor(a.Platform),
 		PointsMode:            func() platform.PointsMode { return ro.flags.get(a).points },
+		StreaksOverDrops:      func() bool { return ro.flags.get(a).streaksOverDrops },
 		OnPointsBalance:       ro.pointsBalanceHook(a),
 	}
 }

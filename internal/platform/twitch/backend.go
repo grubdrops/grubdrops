@@ -358,6 +358,7 @@ func (b *Backend) SetAccountPubSubHooks(accountID string, h platform.PubSubHooks
 		OnStreamUp:     h.OnStreamUp,
 		OnRewardCode:   h.OnRewardCode,
 		OnRaid:         h.OnRaid,
+		OnWatchStreak:  h.OnWatchStreak,
 	}
 	b.pubsubMu.Unlock()
 }
@@ -394,6 +395,7 @@ func (b *Backend) ensurePubSub(s platform.Session) {
 		topics := []string{
 			TopicUserDropEvents(userID),
 			TopicOnsiteNotifications(userID),
+			TopicCommunityPointsUser(userID),
 		}
 		if err := client.Run(ctx, topics); err != nil && !errors.Is(err, context.Canceled) {
 			slog.Warn("pubsub run exited", "err", err)

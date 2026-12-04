@@ -308,3 +308,24 @@ func (p *ProbeFake) AvailableDropIDs(_ context.Context, _ platform.Session, chan
 	defer p.Mu.Unlock()
 	return p.Available[channelID], nil
 }
+
+// StreakFake adds platform.StreakReader. WatchStreaks records "Streaks"
+// and returns Streaks, or StreaksErr when set.
+type StreakFake struct {
+	*Fake
+	Streaks    []platform.WatchStreak
+	StreaksErr error
+}
+
+var _ platform.Backend = (*StreakFake)(nil)
+var _ platform.StreakReader = (*StreakFake)(nil)
+
+func (s *StreakFake) WatchStreaks(_ context.Context, _ platform.Session) ([]platform.WatchStreak, error) {
+	s.Mu.Lock()
+	defer s.Mu.Unlock()
+	s.Calls = append(s.Calls, "Streaks")
+	if s.StreaksErr != nil {
+		return nil, s.StreaksErr
+	}
+	return append([]platform.WatchStreak(nil), s.Streaks...), nil
+}

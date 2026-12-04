@@ -106,6 +106,8 @@ export interface Api {
 	setAccountEnabled(id: string, enabled: boolean): Promise<void>;
 	/** on: the account keeps mining through the sleep window. */
 	setSkipSleep(id: string, on: boolean): Promise<void>;
+	/** on: a Twitch drop watch may leave for an owed watch streak, then come back. */
+	setStreaksOverDrops(id: string, on: boolean): Promise<void>;
 	/** off also stops the account's Force watch; its channel assignments stay. */
 	setPointsMode(id: string, mode: PointsMode): Promise<void>;
 	/** Force watch channels with each account's cached channel-points balance. */
@@ -308,6 +310,8 @@ export function createClient(opts: ClientOpts): Api {
 			send('PUT', `/api/accounts/${enc(id)}/enabled`, { enabled }) as Promise<void>,
 		setSkipSleep: (id, on) =>
 			send('PUT', `/api/accounts/${enc(id)}/skip-sleep`, { skip_sleep: on }) as Promise<void>,
+		setStreaksOverDrops: (id, on) =>
+			send('PUT', `/api/accounts/${enc(id)}/streaks-over-drops`, { streaks_over_drops: on }) as Promise<void>,
 		setPointsMode: (id, mode) =>
 			send('PUT', `/api/accounts/${enc(id)}/points-mode`, { points_mode: mode }) as Promise<void>,
 		points: () => get('/api/points'),

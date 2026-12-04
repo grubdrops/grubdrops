@@ -173,6 +173,7 @@ type Querier interface {
 	SetAccountPointsMode(ctx context.Context, arg SetAccountPointsModeParams) error
 	SetAccountSkipSleep(ctx context.Context, arg SetAccountSkipSleepParams) error
 	SetAccountSortOrder(ctx context.Context, arg SetAccountSortOrderParams) error
+	SetAccountStreaksOverDrops(ctx context.Context, arg SetAccountStreaksOverDropsParams) error
 	SetGameTwitchID(ctx context.Context, arg SetGameTwitchIDParams) error
 	SetGameTwitchName(ctx context.Context, arg SetGameTwitchNameParams) (int64, error)
 	// Hides or shows every row of one account and campaign. dismissed_at 0 shows.

@@ -368,6 +368,7 @@ func (b *BrowserBackend) ensurePubSub(s platform.Session, a *twitchAccount) {
 			OnStreamDown:   hooks.OnStreamDown,
 			OnStreamUp:     hooks.OnStreamUp,
 			OnRewardCode:   hooks.OnRewardCode,
+			OnWatchStreak:  hooks.OnWatchStreak,
 		}
 	}
 	b.pubsubMu.Unlock()
@@ -389,6 +390,7 @@ func (b *BrowserBackend) ensurePubSub(s platform.Session, a *twitchAccount) {
 		topics := []string{
 			TopicUserDropEvents(userID),
 			TopicOnsiteNotifications(userID),
+			TopicCommunityPointsUser(userID),
 		}
 		ctx, cancel := context.WithCancel(context.Background())
 		client.mu.Lock()

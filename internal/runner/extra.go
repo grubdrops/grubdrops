@@ -136,7 +136,7 @@ func (r *Runner) extraLoop(ctx context.Context, t *extraTask) {
 		slog.Info("runner second watch ended", "kind", "state", "account", r.cfg.AccountID, "channel", login)
 		h, login = nil, ""
 		r.mu.Lock()
-		r.extraChannel = ""
+		r.extraChannel, r.extraChannelID, r.extraKey = "", "", ""
 		r.mu.Unlock()
 		r.changed()
 	}
@@ -174,7 +174,7 @@ func (r *Runner) extraLoop(ctx context.Context, t *extraTask) {
 				h, login, claimedAt = &hh, next, time.Time{}
 				stream, startedAt, served = s, time.Now(), false
 				r.mu.Lock()
-				r.extraChannel = next
+				r.extraChannel, r.extraChannelID, r.extraKey = next, s.ChannelID, streakKey(next, s)
 				r.mu.Unlock()
 				r.changed()
 				slog.Info("runner second watch started", "kind", "state", "account", r.cfg.AccountID,

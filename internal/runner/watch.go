@@ -362,6 +362,12 @@ func (r *Runner) tick(ctx context.Context) error {
 		}
 	}
 
+	// Streaks over drops: a force channel owed its watch streak takes the
+	// watch for a few minutes, then the drop resumes (streak.go).
+	if r.maybeLeaveForStreak(ctx, target) {
+		return nil
+	}
+
 	r.mu.Lock()
 	cur := r.lastMin
 	r.mu.Unlock()

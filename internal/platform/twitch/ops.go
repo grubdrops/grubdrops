@@ -121,4 +121,13 @@ var (
 		Name: "JoinRaid",
 		Hash: "c6a332a86d1087fbbb1a8623aa01bd1313d2386e7c63be60fdb2d1901f01a4ae",
 	}
+
+	// OpBatchGetWatchStreaks lists the viewer's watch streaks per channel,
+	// with each channel's live stream. Variables {"filter":"ALL"}.
+	// Captured 2026-11-30 from the Twitch TV client; accepted under the TV
+	// and Android client IDs.
+	OpBatchGetWatchStreaks = Operation{
+		Name: "BatchGetWatchStreaks",
+		Hash: "6a7c78de5fee645e9584a8be9e8e9b19b7d13dcf09451889a7215105b2a3609d",
+	}
 )

@@ -145,6 +145,47 @@ func TestAccounts_SkipSleep(t *testing.T) {
 	assert.Equal(t, 403, resp.StatusCode)
 }
 
+func TestAccounts_StreaksOverDrops(t *testing.T) {
+	e, c := accountsEnv(t)
+	id := e.createAccount("twitch", "Alpha")
+	ctx := context.Background()
+	_, tok := e.session()
+
+	on := func() bool {
+		t.Helper()
+		_, body := e.do("GET", "/api/accounts", "", nil)
+		var list []map[string]any
+		unmarshal(t, body, &list)
+		require.Len(t, list, 1)
+		v, ok := list[0]["streaks_over_drops"].(bool)
+		require.True(t, ok, "streaks_over_drops missing: %v", list[0])
+		return v
+	}
+	assert.False(t, on(), "off by default")
+	before := len(c.changedList())
+	live := len(c.settingsList())
+
+	resp, b := e.do("PUT", "/api/accounts/"+id+"/streaks-over-drops", tok, map[string]bool{"streaks_over_drops": true})
+	require.Equal(t, 204, resp.StatusCode, string(b))
+	a, err := e.s.d.Q.GetAccount(ctx, id)
+	require.NoError(t, err)
+	assert.EqualValues(t, 1, a.StreaksOverDrops)
+	assert.True(t, on())
+	assert.Equal(t, before, len(c.changedList()), "no rebuild")
+	assert.Equal(t, []string{id}, c.settingsList()[live:], "the runner takes the flag live")
+
+	resp, _ = e.do("PUT", "/api/accounts/"+id+"/streaks-over-drops", tok, map[string]bool{"streaks_over_drops": false})
+	require.Equal(t, 204, resp.StatusCode)
+	assert.False(t, on())
+
+	resp, _ = e.do("PUT", "/api/accounts/"+id+"/streaks-over-drops", tok, map[string]any{})
+	assert.Equal(t, 400, resp.StatusCode)
+	resp, _ = e.do("PUT", "/api/accounts/nope/streaks-over-drops", tok, map[string]bool{"streaks_over_drops": true})
+	assert.Equal(t, 404, resp.StatusCode)
+	resp, _ = e.do("PUT", "/api/accounts/"+id+"/streaks-over-drops", "", map[string]bool{"streaks_over_drops": true})
+	assert.Equal(t, 403, resp.StatusCode)
+}
+
 func TestRunnerJSON_SleepUntil(t *testing.T) {
 	wake := time.Date(2026, 10, 31, 7, 12, 0, 0, time.UTC)
 	d := RunnerJSON(runner.Snapshot{AccountID: "a1", State: runner.StateSleepWindow, SleepUntil: wake}, gen.Account{ID: "a1"}, false)
