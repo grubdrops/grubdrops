@@ -18,7 +18,10 @@ const (
 	EventClaim    = "claim"
 	EventGames    = "games"
 	EventAccounts = "accounts"
-	EventLog      = "log"
+	// EventLists: a named game list was created, changed or deleted;
+	// refetch GET /api/lists.
+	EventLists = "lists"
+	EventLog   = "log"
 
 	EventForceWatch = "force_watch"
 	// EventPoints: a cached channel-points balance changed; refetch

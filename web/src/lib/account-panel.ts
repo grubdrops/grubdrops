@@ -43,7 +43,7 @@ export function pointsTotal(p: PointsResp | null, id: string): number | null {
 }
 
 /** Key for one saving field of one account, for the saving, saved and failed marks. */
-export type Field = 'name' | 'enabled' | 'own' | 'skip' | 'points';
+export type Field = 'name' | 'enabled' | 'list' | 'skip' | 'points';
 
 export const fieldKey = (id: string, f: Field): string => `${id}:${f}`;
 

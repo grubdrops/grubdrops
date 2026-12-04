@@ -80,3 +80,25 @@ func TestGames_AddCategoryLinkErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestGames_ResolveLinkAddsNothing(t *testing.T) {
+	g := newGamesEnv(t)
+	ids := g.seed("Overwatch")
+	g.s.d.LookupCategory = func(_ context.Context, plat, slug string) (string, bool, error) {
+		if slug == "overwatch-2" {
+			return "Overwatch", true, nil
+		}
+		return "Valorant", true, nil
+	}
+	resp, b := g.do("GET", "/api/games/resolve?link=https%3A%2F%2Fwww.twitch.tv%2Fdirectory%2Fcategory%2Foverwatch-2", "", nil)
+	require.Equal(t, 200, resp.StatusCode, string(b))
+	assert.JSONEq(t, `{"id":"`+ids[0]+`","name":"Overwatch"}`, string(b))
+
+	resp, b = g.do("GET", "/api/games/resolve?link=kick.com%2Fcategory%2Fvalorant", "", nil)
+	require.Equal(t, 200, resp.StatusCode, string(b))
+	assert.JSONEq(t, `{"id":"","name":"Valorant"}`, string(b))
+	assert.Empty(t, g.chosenIDs())
+
+	resp, _ = g.do("GET", "/api/games/resolve?link=Rust", "", nil)
+	assert.Equal(t, 400, resp.StatusCode)
+}

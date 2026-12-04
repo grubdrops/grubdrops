@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -49,7 +50,7 @@ func newRosterEnv(t *testing.T) *rosterEnv {
 		ctx: ctx, q: q,
 		sessions:  store.NewSessionStore(db, q, cr),
 		chosen:    store.NewChosenGames(db, q),
-		own:       store.NewAccountGames(db, q),
+		lists:     store.NewGameLists(db, q),
 		skips:     store.NewSkips(q),
 		collector: collect.New(db, q),
 		hub:       hub, pool: pool,
@@ -78,6 +79,18 @@ func (e *rosterEnv) account(t *testing.T, id string, enabled int64, session bool
 		}))
 	}
 	return a
+}
+
+// onList creates a named list with gameIDs and puts the accounts on it.
+func (e *rosterEnv) onList(t *testing.T, gameIDs []string, accounts ...string) string {
+	t.Helper()
+	l, err := e.ro.lists.Create(e.ctx, "list-"+strings.Join(accounts, "-"), gameIDs)
+	require.NoError(t, err)
+	for _, id := range accounts {
+		_, err := e.ro.lists.SetAccount(e.ctx, id, sql.NullString{String: l.ID, Valid: true}, nil)
+		require.NoError(t, err)
+	}
+	return l.ID
 }
 
 func (e *rosterEnv) chooseRust(t *testing.T) {
@@ -253,9 +266,9 @@ func TestRoster_GamesChangedReloadsEach(t *testing.T) {
 		}, 5*time.Second, 20*time.Millisecond, id)
 	}
 
-	// a3 mines its own list: a global change leaves its runner alone.
+	// a3 mines a named list: a global change leaves its runner alone.
 	e.account(t, "a3", 1, true)
-	require.NoError(t, e.ro.own.Set(e.ctx, "a3", true, nil))
+	e.onList(t, nil, "a3")
 	bs, err = e.ro.builders(e.ctx)
 	require.NoError(t, err)
 	require.NoError(t, e.ro.pool.Reload(e.ctx, bs))
@@ -278,8 +291,8 @@ func TestRoster_GamesChangedReloadsEach(t *testing.T) {
 	}
 	e.waitEvent(t, func(ev api.Event) bool { return ev.Name == api.EventGames })
 
-	// A games row both lists share changed: own-list accounts rebuild too,
-	// and only for that one reload.
+	// A games row every list shares changed: named-list accounts rebuild
+	// too, and only for that one reload.
 	mu.Lock()
 	clear(builds)
 	mu.Unlock()
@@ -472,7 +485,7 @@ func TestRoster_AccountNamesTrackRows(t *testing.T) {
 	assert.Equal(t, "", e.ro.accountName("a1"))
 }
 
-func TestRoster_GamesForOwnList(t *testing.T) {
+func TestRoster_GamesForListMinusSkips(t *testing.T) {
 	e := newRosterEnv(t)
 	all, err := e.q.ListAllGames(e.ctx)
 	require.NoError(t, err)
@@ -482,24 +495,72 @@ func TestRoster_GamesForOwnList(t *testing.T) {
 	}
 	require.NotEmpty(t, ids["Rust"])
 	require.NotEmpty(t, ids["Valorant"])
+	require.NotEmpty(t, ids["Apex Legends"])
 	e.chooseRust(t)
 	e.account(t, "a1", 1, true)
-	require.NoError(t, e.ro.own.Set(e.ctx, "a1", false, []string{ids["Valorant"]}))
 
 	names := func() []string {
 		a, err := e.q.GetAccount(e.ctx, "a1")
 		require.NoError(t, err)
-		var out []string
+		out := []string{}
 		for _, g := range e.ro.gamesFor(e.ctx, a) {
 			out = append(out, g.Name)
 		}
 		return out
 	}
-	assert.Equal(t, []string{"Rust"}, names(), "flag off: the global list, stored rows ignored")
-	require.NoError(t, e.ro.own.Set(e.ctx, "a1", true, nil))
-	assert.Equal(t, []string{"Valorant"}, names(), "flag on: the account's own list")
-	require.NoError(t, e.ro.own.Set(e.ctx, "a1", true, []string{}))
-	assert.Empty(t, names(), "own list empty: nothing to mine")
+	set := func(list sql.NullString, skip ...string) {
+		_, err := e.ro.lists.SetAccount(e.ctx, "a1", list, skip)
+		require.NoError(t, err)
+	}
+	assert.Equal(t, []string{"Rust"}, names(), "no list: the global list")
+	set(sql.NullString{}, ids["Rust"])
+	assert.Empty(t, names(), "the global list minus its skips")
+
+	lid := e.onList(t, []string{ids["Valorant"], ids["Rust"], ids["Apex Legends"]})
+	set(sql.NullString{String: lid, Valid: true}, ids["Rust"])
+	assert.Equal(t, []string{"Valorant", "Apex Legends"}, names(), "the named list minus its skips, in rank order")
+
+	empty := e.onList(t, nil)
+	set(sql.NullString{String: empty, Valid: true})
+	assert.Empty(t, names(), "empty list: nothing to mine")
+}
+
+// A named list's change rebuilds only the accounts on it, once the saves
+// settle.
+func TestRoster_ListReloadSoonRebuildsItsAccounts(t *testing.T) {
+	e := newRosterEnv(t)
+	e.ro.settle = 100 * time.Millisecond
+	e.account(t, "a1", 1, true)
+	e.account(t, "a2", 1, true)
+	builds := map[string]int{}
+	var mu sync.Mutex
+	e.ro.backendFor = func(a gen.Account) (platform.Backend, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		builds[a.ID]++
+		return e.fake, nil
+	}
+	bs, err := e.ro.builders(e.ctx)
+	require.NoError(t, err)
+	require.NoError(t, e.ro.pool.Reload(e.ctx, bs))
+	e.onList(t, nil, "a1")
+	mu.Lock()
+	clear(builds)
+	mu.Unlock()
+
+	go e.ro.runGamesReloader()
+	for range 3 {
+		e.ro.requestListReloadSoon([]string{"a1"})
+	}
+	require.Eventually(t, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return builds["a1"] == 1
+	}, 5*time.Second, 20*time.Millisecond)
+	time.Sleep(200 * time.Millisecond)
+	mu.Lock()
+	assert.Equal(t, map[string]int{"a1": 1}, builds, "one rebuild, a2 untouched")
+	mu.Unlock()
 }
 
 // Runner settings are read once and cached until a settings save drops them.

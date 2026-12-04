@@ -275,20 +275,53 @@ describe('client', () => {
 		for (const c of calls) expect(hdr(c, 'X-CSRF-Token')).toBe('tok');
 	});
 
-	it('setAccountGames sends the list only when given one', async () => {
-		const view = '{"own":true,"games":[{"id":"g1","name":"Rust"}]}';
-		const { api, calls } = setup([{ status: 200, body: view }, { status: 200, body: view }, { status: 200, body: view }]);
-		expect((await api.accountGames('a/1')).games[0].name).toBe('Rust');
-		await api.setAccountGames('a/1', true, [{ id: '', name: 'Rust' }]);
-		await api.setAccountGames('a/1', false, null);
+	it('accountGames gets and setAccountGames puts the list and skips', async () => {
+		const view = '{"list_id":"gl_1","skip":["g1"]}';
+		const { api, calls } = setup([{ status: 200, body: view }, { status: 200, body: view }, { status: 200, body: '{"list_id":null,"skip":[]}' }]);
+		expect(await api.accountGames('a/1')).toEqual({ list_id: 'gl_1', skip: ['g1'] });
+		await api.setAccountGames('a/1', 'gl_1', ['g1']);
+		await api.setAccountGames('a/1', null, []);
 		expect(calls.map((c) => [c.init.method ?? 'GET', c.url])).toEqual([
 			['GET', '/api/accounts/a%2F1/games'],
 			['PUT', '/api/accounts/a%2F1/games'],
 			['PUT', '/api/accounts/a%2F1/games']
 		]);
-		expect(JSON.parse(calls[1].init.body as string)).toEqual({ own: true, games: [{ id: '', name: 'Rust' }] });
-		expect(JSON.parse(calls[2].init.body as string)).toEqual({ own: false });
+		expect(JSON.parse(calls[1].init.body as string)).toEqual({ list_id: 'gl_1', skip: ['g1'] });
+		expect(JSON.parse(calls[2].init.body as string)).toEqual({ list_id: null, skip: [] });
 		expect(hdr(calls[1], 'X-CSRF-Token')).toBe('tok');
+	});
+
+	it('list calls unwrap the list and send name-only games without an id', async () => {
+		const one = '{"id":"gl_1","name":"Kick","games":[{"id":"g1","name":"Rust"}]}';
+		const { api, calls } = setup([
+			{ status: 200, body: `{"lists":[${one}]}` },
+			{ status: 201, body: one },
+			{ status: 200, body: one },
+			{ status: 204 }
+		]);
+		expect((await api.lists()).map((l) => l.name)).toEqual(['Kick']);
+		const games = [
+			{ id: 'g1', name: 'Rust' },
+			{ id: '', name: 'New Game' }
+		];
+		expect((await api.createList('Kick', games)).id).toBe('gl_1');
+		await api.updateList('gl/1', 'Kick', games);
+		await api.deleteList('gl/1');
+		expect(calls.map((c) => [c.init.method ?? 'GET', c.url])).toEqual([
+			['GET', '/api/lists'],
+			['POST', '/api/lists'],
+			['PUT', '/api/lists/gl%2F1'],
+			['DELETE', '/api/lists/gl%2F1']
+		]);
+		const sent = { name: 'Kick', games: [{ id: 'g1', name: 'Rust' }, { name: 'New Game' }] };
+		expect(JSON.parse(calls[1].init.body as string)).toEqual(sent);
+		expect(JSON.parse(calls[2].init.body as string)).toEqual(sent);
+		for (const c of calls.slice(1)) expect(hdr(c, 'X-CSRF-Token')).toBe('tok');
+	});
+
+	it('createList 409 keeps the name_taken code', async () => {
+		const { api } = setup([{ status: 409, body: '{"error":"name_taken"}' }]);
+		await expect(api.createList('Kick', [])).rejects.toMatchObject({ status: 409, code: 'name_taken' });
 	});
 	it('forceWatch gets the list and putForceWatch puts it with CSRF', async () => {
 		const list = '{"channels":[{"platform":"twitch","channel":"keshaeuw","live":true,"accounts":["a1"],"watching":[]}]}';

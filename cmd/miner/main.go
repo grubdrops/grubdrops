@@ -459,7 +459,7 @@ func run(ctx context.Context) error {
 		q:           q,
 		sessions:    sessions,
 		chosen:      store.NewChosenGames(db, q),
-		own:         store.NewAccountGames(db, q),
+		lists:       store.NewGameLists(db, q),
 		skips:       store.NewSkips(q),
 		linkNotices: store.NewLinkNotices(q),
 		collector:   collector,
@@ -615,10 +615,11 @@ func run(ctx context.Context) error {
 		UpdateStatus: updateStatus,
 
 		Chosen:       ro.chosen,
-		AccountGames: ro.own,
+		Lists:        ro.lists,
 		Board:        collector.Board,
 		GamesChanged: ro.requestGamesReloadSoon,
 		GamesSettle:  ro.settle,
+		ListChanged:  ro.requestListReloadSoon,
 		Discover:     discoverSvc,
 		ShareCatalogReady: func(ctx context.Context) bool {
 			return discover.CanShareCatalog(ctx, q.ListAllAccounts, sessions.Get)

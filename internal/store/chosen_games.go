@@ -33,8 +33,8 @@ func (c *ChosenGames) List(ctx context.Context) ([]ChosenGame, error) {
 	return out, nil
 }
 
-// InUse returns every game on the global list or on an account's own list
-// that is turned on, each once.
+// InUse returns every game on the global list or on a named list at least
+// one account mines, each once.
 func (c *ChosenGames) InUse(ctx context.Context) ([]ChosenGame, error) {
 	rows, err := c.Q.ListGamesInUse(ctx)
 	if err != nil {

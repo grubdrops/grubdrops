@@ -274,9 +274,9 @@ func TestRoster_ForceChangedRebuildsOnlyExited(t *testing.T) {
 	e.withForce()
 	for _, id := range []string{"a1", "a2", "a3", "a4"} {
 		e.account(t, id, 1, true)
-		// Own empty lists: these never mine a drop.
-		require.NoError(t, e.ro.own.Set(e.ctx, id, true, nil))
 	}
+	// An empty named list: these never mine a drop.
+	e.onList(t, nil, "a1", "a2", "a3", "a4")
 	// a5 mines the global list and is watching a drop.
 	e.account(t, "a5", 1, true)
 	e.pointsOn(t, "a1", "a2", "a3", "a4", "a5")

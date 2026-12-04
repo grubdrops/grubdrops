@@ -1,89 +1,67 @@
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+	import { onMount } from 'svelte';
 	import { api } from '$lib/app';
-	import type { Account, AccountGame, SearchHit } from '$lib/api/types';
-	import { addGame, sameList, startList } from '$lib/account-games';
-	import { matchParts, suggestions } from '$lib/games';
+	import type { Account, ListGame } from '$lib/api/types';
+	import { flip, gamesOn, sharedGames } from '$lib/account-games';
 	import { t } from '$lib/i18n/index.svelte';
 	import { getLive } from '$lib/live-context';
 
-	/** Editor for one account's own game list, shown in a dialog. Saving turns the list on. */
-	let { account, onsaved, oncancel }: { account: Account; onsaved: () => void; oncancel: () => void } = $props();
+	/**
+	 * One account's games, shown in a dialog: the list it mines and the games of
+	 * that list it skips. draft is the count it would mine while unsaved, else null.
+	 */
+	let {
+		account,
+		onsaved,
+		oncancel,
+		draft = $bindable(null)
+	}: { account: Account; onsaved: () => void; oncancel: () => void; draft?: number | null } = $props();
 
 	const live = getLive();
 	let loaded = $state(false);
 	let loadFailed = $state(false);
-	let list = $state<AccountGame[]>([]);
+	let fetched = $state<ListGame[]>([]);
+	// The select value; '' is the Shared list.
+	let listId = $state('');
+	let skip = $state<string[]>([]);
 	// What the server holds, for the unsaved check.
-	let savedOwn = false;
-	let saved: AccountGame[] = [];
+	let saved: { listId: string; skip: string[] } = { listId: '', skip: [] };
 	let saving = $state(false);
 	let saveFailed = $state(false);
-	let q = $state('');
-	let hits = $state<SearchHit[]>([]);
-	let seq = 0;
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	onDestroy(() => clearTimeout(timer));
 
-	// Turning the list on is a change even when the copied list is untouched.
-	const dirty = $derived(loaded && (!savedOwn || !sameList(list, saved)));
-	const sugg = $derived(suggestions(hits, q));
-	const listed = (name: string, id = '') =>
-		list.some((g) => (id !== '' && g.id === id) || g.name.trim().toLowerCase() === name.trim().toLowerCase());
+	const shared = $derived(live.games ? sharedGames(live.games.games) : fetched);
+	const games = $derived(gamesOn(listId || null, shared, live.lists));
+	const count = $derived(games.filter((g) => !skip.includes(g.id)).length);
+	const listName = $derived(listId ? (live.lists.find((l) => l.id === listId)?.name ?? '') : t('games.shared'));
+	const dirty = $derived(
+		loaded && (listId !== saved.listId || skip.length !== saved.skip.length || skip.some((x) => !saved.skip.includes(x)))
+	);
+	$effect(() => {
+		draft = dirty ? count : null;
+	});
 
 	onMount(async () => {
 		try {
-			const [mine, global] = await Promise.all([
-				api.accountGames(account.id),
-				live.games ? Promise.resolve(live.games) : api.games()
-			]);
-			savedOwn = mine.own;
-			saved = mine.games;
-			list = startList(mine, global.games);
+			const [mine, global] = await Promise.all([api.accountGames(account.id), live.games ? null : api.games()]);
+			if (global) fetched = sharedGames(global.games);
+			saved = { listId: mine.list_id ?? '', skip: mine.skip };
+			listId = saved.listId;
+			skip = [...mine.skip];
 			loaded = true;
 		} catch {
 			loadFailed = true;
 		}
 	});
 
-	function onInput(): void {
-		clearTimeout(timer);
-		const text = q.trim();
-		const mine = ++seq;
-		if (!text) {
-			hits = [];
-			return;
-		}
-		timer = setTimeout(async () => {
-			try {
-				const r = await api.searchGames(text);
-				if (mine === seq) hits = r;
-			} catch {
-				if (mine === seq) hits = [];
-			}
-		}, 200);
-	}
-
-	function add(g: AccountGame): void {
-		list = addGame(list, g);
-		q = '';
-		hits = [];
-		seq++;
-	}
-
-	function move(i: number, dir: -1 | 1): void {
-		const j = i + dir;
-		if (j < 0 || j >= list.length) return;
-		const next = [...list];
-		[next[i], next[j]] = [next[j], next[i]];
-		list = next;
-	}
-
 	async function save(): Promise<void> {
 		saving = true;
 		saveFailed = false;
 		try {
-			await api.setAccountGames(account.id, true, list);
+			await api.setAccountGames(
+				account.id,
+				listId || null,
+				skip.filter((id) => games.some((g) => g.id === id))
+			);
 			onsaved();
 		} catch {
 			saveFailed = true;
@@ -96,71 +74,27 @@
 {#if loadFailed}
 	<p class="bad" role="alert">{t('accounts.games_load_failed')}</p>
 {:else if loaded}
-	<p class="sub">{t('accounts.games_own_sub')}</p>
-	{#if list.length === 0}
-		<p class="empty">{t('accounts.games_empty')}</p>
+	<label class="row"
+		>{t('games.list_label')}
+		<select class="sel" bind:value={listId} onchange={() => (skip = [])}>
+			<option value="">{t('games.shared')}</option>
+			{#each live.lists as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
+		</select>
+	</label>
+	<p class="sub">{t('games.mines_of', { n: count, total: games.length, list: listName })}</p>
+	{#if games.length === 0}
+		<p class="empty">{t('games.list_empty')}</p>
 	{:else}
-		<ol class="gl">
-			{#each list as g, i (g.id || `n:${g.name}`)}
-				<li>
-					<span class="n">{i + 1}</span>
-					<span class="nm">{g.name}</span>
-					<button type="button" class="mini" aria-label={t('accounts.games_up')} title={t('accounts.games_up')} disabled={i === 0} onclick={() => move(i, -1)}>
-						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
-					</button>
-					<button
-						type="button"
-						class="mini"
-						aria-label={t('accounts.games_down')}
-						title={t('accounts.games_down')}
-						disabled={i === list.length - 1}
-						onclick={() => move(i, 1)}
-					>
-						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-					</button>
-					<button
-						type="button"
-						class="mini"
-						aria-label={t('accounts.games_remove', { game: g.name })}
-						title={t('accounts.games_remove', { game: g.name })}
-						onclick={() => (list = list.filter((_, j) => j !== i))}
-					>
-						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-					</button>
-				</li>
-			{/each}
-		</ol>
-	{/if}
-	<input
-		class="inp search"
-		type="search"
-		bind:value={q}
-		oninput={onInput}
-		onkeydown={(e) => {
-			if (e.key === 'Enter' && q.trim()) {
-				e.preventDefault();
-				add({ id: '', name: q });
-			}
-		}}
-		placeholder={t('games.add_name_ph')}
-		aria-label={t('games.add_label')}
-		autocomplete="off"
-	/>
-	{#if sugg.length > 0}
-		<ul class="sugg">
-			{#each sugg as s (s.kind === 'hit' ? `h:${s.hit.id}` : 'add')}
-				<li>
-					{#if s.kind === 'hit'}
-						{@const m = matchParts(s.hit.name, q)}
-						{@const has = listed(s.hit.name, s.hit.id)}
-						<span class="nm">{m.pre}{#if m.hit}<mark>{m.hit}</mark>{/if}{m.post}</span>
-						<button type="button" class="btn" disabled={has} onclick={() => add({ id: s.hit.id, name: s.hit.name })}
-							>{has ? t('games.added') : t('games.add')}</button
-						>
-					{:else}
-						<span class="nm">{t('games.add_named', { name: s.name })}</span>
-						<button type="button" class="btn" disabled={listed(s.name)} onclick={() => add({ id: '', name: s.name })}>{t('games.add')}</button>
-					{/if}
+		<ul class="gl">
+			{#each games as g, i (g.id)}
+				{@const off = skip.includes(g.id)}
+				<li class:off>
+					<label class="chk">
+						<input type="checkbox" checked={!off} onchange={() => (skip = flip(skip, g.id))} />
+						<span class="n">{i + 1}</span>
+						<span class="nm">{g.name}</span>
+					</label>
+					{#if off}<span class="tag">{t('games.skipped')}</span>{/if}
 				</li>
 			{/each}
 		</ul>
@@ -169,13 +103,31 @@
 	{#if saveFailed}<p class="bad" role="alert">{t('accounts.games_failed')}</p>{/if}
 	<div class="foot">
 		<button type="button" class="btn" onclick={oncancel}>{t('accounts.cancel')}</button>
-		<button type="button" class="btn primary" disabled={!dirty || saving} onclick={save}>{t('accounts.save')}</button>
+		<button type="button" class="btn primary" disabled={!dirty || saving} onclick={save}>{t('games.save_n', { n: count })}</button>
 	</div>
 {/if}
 
 <style>
+	.row {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin-bottom: 10px;
+		color: var(--t2);
+		font-size: 13px;
+	}
+	.sel {
+		flex: 1;
+		height: 32px;
+		padding: 0 6px;
+		border: 1px solid var(--border);
+		border-radius: 6px;
+		background: var(--surface-2);
+		color: var(--text);
+		font: 13px var(--font);
+	}
 	.sub {
-		margin: 0 0 14px;
+		margin: 0 0 12px;
 		color: var(--t2);
 		font-size: 13px;
 	}
@@ -189,27 +141,36 @@
 		color: var(--red);
 		font-size: 12.5px;
 	}
-	.gl,
-	.sugg {
+	.gl {
 		list-style: none;
-		margin: 14px 0 0;
+		margin: 0;
 		padding: 0;
 		border: 1px solid var(--border-soft);
 		border-radius: 8px;
-		max-height: 260px;
+		max-height: 300px;
 		overflow: auto;
 	}
-	.gl li,
-	.sugg li {
+	.gl li {
 		display: flex;
 		align-items: center;
 		gap: 6px;
 		padding: 6px 8px 6px 10px;
 		font-size: 13px;
 	}
-	.gl li + li,
-	.sugg li + li {
+	.gl li + li {
 		border-top: 1px solid var(--border-soft);
+	}
+	.gl li.off .nm {
+		color: var(--t3);
+		text-decoration: line-through;
+	}
+	.chk {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		cursor: pointer;
 	}
 	.n {
 		width: 18px;
@@ -225,59 +186,10 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
-	.nm mark {
-		background: none;
-		color: var(--accent);
-	}
-	.mini {
-		width: 24px;
-		height: 24px;
-		display: grid;
-		place-items: center;
-		padding: 0;
-		border: 1px solid transparent;
-		border-radius: 5px;
-		background: none;
-		color: var(--t2);
-		cursor: pointer;
+	.tag {
+		color: var(--t3);
+		font-size: 12px;
 		flex: none;
-	}
-	.mini svg {
-		width: 14px;
-		height: 14px;
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 2;
-		stroke-linecap: round;
-		stroke-linejoin: round;
-	}
-	.mini:hover:not(:disabled) {
-		border-color: var(--border);
-		color: var(--text);
-		background: var(--surface-2);
-	}
-	.mini:disabled {
-		opacity: 0.35;
-		cursor: default;
-	}
-	.search {
-		width: 100%;
-		margin-top: 12px;
-		box-sizing: border-box;
-	}
-	.inp {
-		height: 34px;
-		padding: 0 10px;
-		border: 1px solid var(--border);
-		border-radius: 7px;
-		background: var(--surface);
-		color: var(--text);
-		font: 13px var(--font);
-	}
-	.inp:focus {
-		outline: 0;
-		border-color: var(--accent);
-		box-shadow: 0 0 0 3px var(--accent-soft);
 	}
 	.btn {
 		display: inline-flex;
@@ -300,7 +212,8 @@
 		opacity: 0.6;
 		cursor: default;
 	}
-	.btn:focus-visible {
+	.btn:focus-visible,
+	.sel:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
 	}

@@ -107,6 +107,7 @@ func (s *server) routesGames(r chi.Router) {
 	r.Post("/games", s.handleGamesAdd)
 	r.Put("/games", s.handleGamesReorder)
 	r.Get("/games/search", s.handleGamesSearch)
+	r.Get("/games/resolve", s.handleGameResolve)
 	r.Post("/games/scan", s.handleGamesScan)
 }
 

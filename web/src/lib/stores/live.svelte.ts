@@ -4,6 +4,7 @@ import type {
 	Claim,
 	ForceChannel,
 	GamesResp,
+	GameList,
 	HealthEvent,
 	NotificationsEvent,
 	NotificationsResp,
@@ -36,6 +37,8 @@ export interface LiveStore {
 	runners: Runner[];
 	games: GamesResp | null;
 	accounts: Account[];
+	/** Named game lists, oldest first; the Shared list is games. */
+	lists: GameList[];
 	recent: Claim[];
 	log: HealthEvent[];
 	/** Force watch channels in rank order, or null before they load. */
@@ -95,6 +98,7 @@ export function createLive(deps: LiveDeps): LiveStore {
 		runners: [],
 		games: null,
 		accounts: [],
+		lists: [],
 		recent: [],
 		log: [],
 		forceWatch: null,
@@ -146,6 +150,9 @@ export function createLive(deps: LiveDeps): LiveStore {
 	const loadAccounts = async () => {
 		s.accounts = await api.accounts();
 	};
+	const loadLists = async () => {
+		s.lists = await api.lists();
+	};
 	const loadForceWatch = async () => {
 		s.forceWatch = (await api.forceWatch()).channels;
 	};
@@ -161,7 +168,7 @@ export function createLive(deps: LiveDeps): LiveStore {
 
 	async function refetchAll(): Promise<void> {
 		await Promise.all(
-			[loadOverview, loadRunners, loadGames, loadAccounts, loadRecent, loadForceWatch, loadPoints, loadBell].map((f) => quiet(f()))
+			[loadOverview, loadRunners, loadGames, loadAccounts, loadLists, loadRecent, loadForceWatch, loadPoints, loadBell].map((f) => quiet(f()))
 		);
 		touch();
 	}
@@ -236,6 +243,10 @@ export function createLive(deps: LiveDeps): LiveStore {
 			void quiet(loadForceWatch());
 			// Points mode and pause change which balances are read.
 			void quiet(loadPoints());
+		});
+		src.addEventListener('lists', () => {
+			touch();
+			void quiet(loadLists());
 		});
 		src.addEventListener('force_watch', () => {
 			touch();

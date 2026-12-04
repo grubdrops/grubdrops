@@ -12,6 +12,15 @@
 
 	const mockups: Mockup[] = [
 		{
+			slug: 'game-list-sync',
+			created: '2026-11-30',
+			title: 'Per-account game lists: copy, skip, named lists, grid',
+			desc: 'GitHub #105. Five accounts sharing most games. A editor tools (Copy Shared list, Copy from, Clear all, "Save to apply", Save (n), draft count in the rail). B a "Shared, skip some" mode. C named lists. D named lists plus per-account skips. E lists based on another list, minus some, plus extras. F the D model as a games-by-accounts grid. The add-a-game search gets a list picker.',
+			tags: ['games', 'accounts', 'discover'],
+			done: true,
+			chosen: 'Variant D (named lists plus per-account skips, list picker on the add-a-game search), now live on /games'
+		},
+		{
 			slug: 'needs-link-dismiss',
 			created: '2026-11-09',
 			title: 'Needs link: dismiss a group, three ways',

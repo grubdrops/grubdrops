@@ -491,10 +491,12 @@ func TestCollector_LookupStoresTwitchNameAndReloads(t *testing.T) {
 		require.NoError(t, q.UpsertGame(ctx, g))
 	}
 	require.NoError(t, c.Chosen.Set(ctx, []string{"bf6"}))
-	// ow is only on an account's own list.
-	_, err = c.States.DB.Exec(`INSERT INTO accounts (id, platform, display_name, own_games, created_at, updated_at) VALUES ('acc_own', 'twitch', 'own', 1, 0, 0)`)
+	// ow is only on a named list an account mines.
+	_, err = c.States.DB.Exec(`INSERT INTO game_lists (id, name, created_at) VALUES ('gl_own', 'Own', 0)`)
 	require.NoError(t, err)
-	_, err = c.States.DB.Exec(`INSERT INTO account_games (account_id, game_id, rank) VALUES ('acc_own', 'ow', 0)`)
+	_, err = c.States.DB.Exec(`INSERT INTO game_list_games (list_id, game_id, rank) VALUES ('gl_own', 'ow', 0)`)
+	require.NoError(t, err)
+	_, err = c.States.DB.Exec(`INSERT INTO accounts (id, platform, display_name, list_id, created_at, updated_at) VALUES ('acc_own', 'twitch', 'own', 'gl_own', 0, 0)`)
 	require.NoError(t, err)
 	names := map[string][2]string{
 		"Overwatch 2":   {"515025", "Overwatch"},
