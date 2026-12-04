@@ -2,6 +2,7 @@
 	import type { Account } from '$lib/api/types';
 	import { fieldKey, pointsTotal } from '$lib/account-panel';
 	import { pointsSupported } from '$lib/accounts';
+	import NewPill from '$lib/components/NewPill.svelte';
 	import PointsMode from '$lib/components/PointsMode.svelte';
 	import { formatInt } from '$lib/format';
 	import { t } from '$lib/i18n/index.svelte';
@@ -10,7 +11,7 @@
 	import type { AccountActions } from './account-actions.svelte';
 	import SaveMark from './SaveMark.svelte';
 
-	/** Channel points: total balance, points mode picker, and a link to the channels on Points. */
+	/** Channel points: total balance, points mode picker, Streaks over drops (Twitch, drops + points), and a link to the channels on Points. */
 	let { act, a }: { act: AccountActions; a: Account } = $props();
 
 	const live = getLive();
@@ -24,6 +25,7 @@
 	const f = $derived(accountFresh(live.points, a.id));
 	const fresh = $derived(freshLine(f, now));
 	const err = $derived(act.note(a.id, 'points'));
+	const streaksErr = $derived(act.note(a.id, 'streaks'));
 	const PLATFORM = { twitch: 'Twitch', kick: 'Kick' } as const;
 </script>
 
@@ -43,6 +45,26 @@
 			<small>{t('accounts.points_sub')}</small>
 		</div>
 		{#if err}<p class="note bad" role="alert">{err.text}</p>{/if}
+		{#if a.platform === 'twitch' && a.points_mode === 'drops_points'}
+			<div class="opt">
+				<div class="lbl">
+					<b id="so-{a.id}"
+						>{t('accounts.streaks_over_drops')}<NewPill since="2.5" /><SaveMark mark={act.marks[fieldKey(a.id, 'streaks')]} /></b
+					>
+					<small>{t('accounts.streaks_over_drops_sub')}</small>
+				</div>
+				<button
+					type="button"
+					class="sw"
+					role="switch"
+					aria-checked={a.streaks_over_drops}
+					aria-labelledby="so-{a.id}"
+					disabled={act.marks[fieldKey(a.id, 'streaks')] === 'wait'}
+					onclick={() => act.setStreaksOverDrops(a, !a.streaks_over_drops)}
+				></button>
+			</div>
+			{#if streaksErr}<p class="note bad" role="alert">{streaksErr.text}</p>{/if}
+		{/if}
 	{:else}
 		<p class="none">{t('points.unsupported', { platform: PLATFORM[a.platform] })}</p>
 	{/if}

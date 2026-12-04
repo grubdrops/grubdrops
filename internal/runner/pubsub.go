@@ -58,6 +58,11 @@ func (t *trampoline) hooks() platform.PubSubHooks {
 				r.onRaid(channelID, raidID)
 			}
 		},
+		OnWatchStreak: func(channelID string) {
+			if r := t.cur.Load(); r != nil {
+				r.onWatchStreak(channelID)
+			}
+		},
 	}
 }
 
@@ -97,6 +102,7 @@ func (r *Runner) directHooks() platform.PubSubHooks {
 		OnStreamUp:     func(string) {},
 		OnRewardCode:   r.onRewardCode,
 		OnRaid:         r.onRaid,
+		OnWatchStreak:  r.onWatchStreak,
 	}
 }
 
@@ -161,6 +167,53 @@ func (r *Runner) onStreamDown(channelID string) {
 	r.mu.Unlock()
 	r.stopWatch(context.Background())
 	r.setState(context.Background(), next)
+}
+
+// onWatchStreak takes Twitch's confirmation that the account's watch streak
+// on channelID landed. The broadcast the watch or the second watch has on
+// that channel counts as served. A running streak watch there ends now:
+// the force recheck runs at once and goes back to the list order, or to
+// the drop it left.
+func (r *Runner) onWatchStreak(channelID string) {
+	if channelID == "" {
+		return
+	}
+	now := time.Now()
+	r.mu.Lock()
+	streaking, overDrop, channel := false, r.streakOverDrop, ""
+	if r.stream != nil && r.handle != nil && r.stream.ChannelID == channelID {
+		channel = r.channel
+		streaking = r.streakKey != "" && r.state == StateForceWatching
+		r.markStreakLocked(streakKey(r.channel, *r.stream), now)
+		if streaking {
+			r.streakKey = ""
+		}
+	}
+	extra := ""
+	if r.extraChannelID == channelID && r.extraKey != "" {
+		extra = r.extraChannel
+		r.markStreakLocked(r.extraKey, now)
+	}
+	r.mu.Unlock()
+	if extra != "" {
+		slog.Info("runner watch streak confirmed by Twitch on the second watch", "kind", "state",
+			"account", r.cfg.AccountID, "channel", extra)
+	}
+	if channel == "" {
+		return
+	}
+	if !streaking {
+		slog.Info("runner watch streak confirmed by Twitch", "kind", "state",
+			"account", r.cfg.AccountID, "channel", channel)
+		return
+	}
+	back := "list"
+	if overDrop {
+		back = "drop"
+	}
+	slog.Info("runner watch streak confirmed by Twitch; ending streak watch", "kind", "state",
+		"account", r.cfg.AccountID, "channel", channel, "back_to", back)
+	r.Rescan()
 }
 
 // onRewardCode logs a redemption code and stores it against the target the

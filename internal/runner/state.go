@@ -120,6 +120,11 @@ type Config struct {
 	// broadcast of a force channel its watch streak (streak.go). Read at
 	// each force pick and recheck; nil = off.
 	WatchStreak func() bool
+	// StreaksOverDrops lets a Twitch drop watch leave for a Points watch
+	// channel Twitch reports owed its watch streak, then come back
+	// (streak.go). Needs WatchStreak on and a platform.StreakReader
+	// backend. Read at each check; nil = off.
+	StreaksOverDrops func() bool
 	// SecondStream makes a Twitch Points watch also watch the next live
 	// Points watch channel (extra.go). Read live; nil = off.
 	// SettingsChanged applies a change to the running watch.

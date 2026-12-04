@@ -165,10 +165,27 @@ type Runner struct {
 	// holds the broadcasts already served.
 	streakKey  string
 	streakDone map[string]time.Time
+	// streakList is the account's watch streaks as Twitch reported them at
+	// streakListAt; streakListOK is false when that read failed. Read at
+	// most once per recheckInterval (streak.go).
+	streakList   []platform.WatchStreak
+	streakListAt time.Time
+	streakListOK bool
+	// streakOverDrop marks the running streak watch as one that left a
+	// drop watch (Streaks over drops): served, it goes back to Picking and
+	// no watchable drop ends it before. streakLeft holds the broadcasts a
+	// drop watch already left for, so each interrupts a drop once.
+	// overDropCheckAt is when a drop watch last looked for one.
+	streakOverDrop  bool
+	streakLeft      map[string]time.Time
+	overDropCheckAt time.Time
 	// extra is the running second watch of a Twitch force watch (extra.go);
-	// nil = none. extraChannel is the channel it watches now, "" = none.
-	extra        *extraTask
-	extraChannel string
+	// nil = none. extraChannel is the channel it watches now, "" = none;
+	// extraChannelID and extraKey are its channel ID and broadcast key.
+	extra          *extraTask
+	extraChannel   string
+	extraChannelID string
+	extraKey       string
 
 	// notifiedSwept dedupes sweep notifications by reward title, per run.
 	notifiedSwept map[string]struct{}
@@ -304,6 +321,12 @@ func (r *Runner) applyLive(ctx context.Context) bool {
 	r.syncPoints(ctx)
 	r.syncRaids(ctx)
 	r.syncExtra(ctx)
+	if st == StateWatching {
+		// Streaks over drops may have turned on: the next tick looks.
+		r.mu.Lock()
+		r.overDropCheckAt = time.Time{}
+		r.mu.Unlock()
+	}
 	switch st {
 	case StateForceWatching:
 		if len(r.forceChannels()) == 0 {

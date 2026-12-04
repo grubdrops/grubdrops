@@ -13,6 +13,7 @@
 		"skip_count": 0,
 		"skip_sleep": false,
 		"points_mode": "off",
+		"streaks_over_drops": false,
 		"auth": {
 			"ok": true,
 			"detail": "token valid",
@@ -33,6 +34,7 @@
 		"skip_count": 0,
 		"skip_sleep": false,
 		"points_mode": "off",
+		"streaks_over_drops": false,
 		"auth": {
 			"ok": true,
 			"detail": "token valid",
@@ -53,6 +55,7 @@
 		"skip_count": 0,
 		"skip_sleep": false,
 		"points_mode": "off",
+		"streaks_over_drops": false,
 		"auth": {
 			"ok": false,
 			"detail": "session expired",

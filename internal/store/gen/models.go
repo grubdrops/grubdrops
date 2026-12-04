@@ -9,21 +9,22 @@ import (
 )
 
 type Account struct {
-	ID              string         `json:"id"`
-	Platform        string         `json:"platform"`
-	DisplayName     string         `json:"display_name"`
-	Status          string         `json:"status"`
-	WebhookUrl      sql.NullString `json:"webhook_url"`
-	FingerprintJson string         `json:"fingerprint_json"`
-	Enabled         int64          `json:"enabled"`
-	CreatedAt       int64          `json:"created_at"`
-	UpdatedAt       int64          `json:"updated_at"`
-	AvatarUrl       string         `json:"avatar_url"`
-	CustomName      string         `json:"custom_name"`
-	SortOrder       int64          `json:"sort_order"`
-	SkipSleep       int64          `json:"skip_sleep"`
-	PointsMode      string         `json:"points_mode"`
-	ListID          sql.NullString `json:"list_id"`
+	ID               string         `json:"id"`
+	Platform         string         `json:"platform"`
+	DisplayName      string         `json:"display_name"`
+	Status           string         `json:"status"`
+	WebhookUrl       sql.NullString `json:"webhook_url"`
+	FingerprintJson  string         `json:"fingerprint_json"`
+	Enabled          int64          `json:"enabled"`
+	CreatedAt        int64          `json:"created_at"`
+	UpdatedAt        int64          `json:"updated_at"`
+	AvatarUrl        string         `json:"avatar_url"`
+	CustomName       string         `json:"custom_name"`
+	SortOrder        int64          `json:"sort_order"`
+	SkipSleep        int64          `json:"skip_sleep"`
+	PointsMode       string         `json:"points_mode"`
+	ListID           sql.NullString `json:"list_id"`
+	StreaksOverDrops int64          `json:"streaks_over_drops"`
 }
 
 type AccountCampaignLink struct {

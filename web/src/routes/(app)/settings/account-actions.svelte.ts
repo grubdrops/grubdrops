@@ -145,6 +145,18 @@ export class AccountActions {
 		);
 	}
 
+	setStreaksOverDrops(a: Account, on: boolean): Promise<boolean> {
+		const prev = a.streaks_over_drops;
+		a.streaks_over_drops = on;
+		return this.save(
+			a,
+			'streaks',
+			() => api.setStreaksOverDrops(a.id, on),
+			t('accounts.pause_failed', { name: a.name }),
+			() => (a.streaks_over_drops = prev)
+		);
+	}
+
 	setPointsMode(a: Account, mode: PointsMode): Promise<boolean> {
 		const prev = a.points_mode;
 		a.points_mode = mode;

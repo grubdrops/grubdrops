@@ -33,9 +33,10 @@ func (r *Runner) forceChannels() []string {
 
 // liveForce returns the first live channel of logins, in order, or with
 // watch streaks on the first live one still owed its streak watch
-// (streak.go). A lookup error counts as not live. A channel whose watch
-// failed to start within recheckInterval is passed over without a lookup.
-// One pass: without streaks it stops at the first live channel.
+// (streak.go: Twitch's list, else the timer). A lookup error counts as not
+// live. A channel whose watch failed to start within recheckInterval is
+// passed over without a lookup. One pass: without streaks it stops at the
+// first live channel.
 func (r *Runner) liveForce(ctx context.Context, logins []string) (string, platform.Stream, bool) {
 	streak := r.streakOn()
 	now := time.Now()
@@ -62,10 +63,7 @@ func (r *Runner) liveForce(ctx context.Context, logins []string) (string, platfo
 		if !streak {
 			return login, s, true
 		}
-		r.mu.Lock()
-		pending := r.streakPendingLocked(streakKey(login, s))
-		r.mu.Unlock()
-		if pending {
+		if r.streakPending(ctx, login, s) {
 			return login, s, true
 		}
 		if !found {
@@ -134,6 +132,7 @@ func (r *Runner) beginForce(ctx context.Context, login string, s platform.Stream
 	if err != nil {
 		return fmt.Errorf("start force watch: %w", err)
 	}
+	streak := r.streakOn() && r.streakPending(ctx, login, s)
 	slog.Info("runner force watching", "kind", "state", "account", r.cfg.AccountID, "channel", login)
 	now := time.Now()
 	r.mu.Lock()
@@ -149,11 +148,9 @@ func (r *Runner) beginForce(ctx context.Context, login string, s platform.Stream
 	r.lastBeatAt = time.Time{}
 	r.forceCheckAt = now
 	r.streakKey = ""
-	streak := false
-	if r.streakOn() {
-		if k := streakKey(login, s); r.streakPendingLocked(k) {
-			r.streakKey, streak = k, true
-		}
+	r.streakOverDrop = false
+	if streak {
+		r.streakKey = streakKey(login, s)
 	}
 	r.mu.Unlock()
 	if streak {
@@ -281,12 +278,18 @@ func (r *Runner) forceTick(ctx context.Context) error {
 // forceRecheck rescans the plan, then the force list. A queued drop with a
 // live eligible stream ends the force watch. Otherwise the runner moves to
 // the best live force channel, or sleeps when none is live. A points-only
-// account skips the plan: no drop ever ends its force watch.
+// account skips the plan: no drop ever ends its force watch. A streak watch
+// that left a drop (Streaks over drops) skips both: overDropRecheck.
 func (r *Runner) forceRecheck(ctx context.Context, login string) error {
+	byTwitch := r.streakServedByTwitch(ctx, login)
 	r.mu.Lock()
 	r.forceCheckAt = time.Now()
-	streaking := r.streakServeLocked(r.forceCheckAt)
+	streaking := r.streakServeLocked(r.forceCheckAt, byTwitch)
+	overDrop := r.streakOverDrop
 	r.mu.Unlock()
+	if overDrop {
+		return r.overDropRecheck(ctx, login, streaking)
+	}
 	if r.pointsOnly() {
 		r.dropPlan()
 	} else if len(r.cfg.Games) > 0 {

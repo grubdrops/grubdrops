@@ -71,7 +71,7 @@ func (q *Queries) DeleteAccountSession(ctx context.Context, accountID string) er
 }
 
 const listAllAccounts = `-- name: ListAllAccounts :many
-SELECT id, platform, display_name, status, webhook_url, fingerprint_json, enabled, created_at, updated_at, avatar_url, custom_name, sort_order, skip_sleep, points_mode, list_id FROM accounts ORDER BY sort_order ASC, created_at ASC
+SELECT id, platform, display_name, status, webhook_url, fingerprint_json, enabled, created_at, updated_at, avatar_url, custom_name, sort_order, skip_sleep, points_mode, list_id, streaks_over_drops FROM accounts ORDER BY sort_order ASC, created_at ASC
 `
 
 func (q *Queries) ListAllAccounts(ctx context.Context) ([]Account, error) {
@@ -99,6 +99,7 @@ func (q *Queries) ListAllAccounts(ctx context.Context) ([]Account, error) {
 			&i.SkipSleep,
 			&i.PointsMode,
 			&i.ListID,
+			&i.StreaksOverDrops,
 		); err != nil {
 			return nil, err
 		}
@@ -154,6 +155,21 @@ type SetAccountSortOrderParams struct {
 
 func (q *Queries) SetAccountSortOrder(ctx context.Context, arg SetAccountSortOrderParams) error {
 	_, err := q.db.ExecContext(ctx, setAccountSortOrder, arg.SortOrder, arg.ID)
+	return err
+}
+
+const setAccountStreaksOverDrops = `-- name: SetAccountStreaksOverDrops :exec
+UPDATE accounts SET streaks_over_drops = ?, updated_at = ? WHERE id = ?
+`
+
+type SetAccountStreaksOverDropsParams struct {
+	StreaksOverDrops int64  `json:"streaks_over_drops"`
+	UpdatedAt        int64  `json:"updated_at"`
+	ID               string `json:"id"`
+}
+
+func (q *Queries) SetAccountStreaksOverDrops(ctx context.Context, arg SetAccountStreaksOverDropsParams) error {
+	_, err := q.db.ExecContext(ctx, setAccountStreaksOverDrops, arg.StreaksOverDrops, arg.UpdatedAt, arg.ID)
 	return err
 }
 

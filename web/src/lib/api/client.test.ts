@@ -67,6 +67,15 @@ describe('client', () => {
 		expect(JSON.parse(calls[0].init.body as string)).toEqual({ skip_sleep: true });
 	});
 
+	it('setStreaksOverDrops puts the flag with CSRF', async () => {
+		const { api, calls } = setup([{ status: 204 }]);
+		await api.setStreaksOverDrops('acc 1', true);
+		expect(calls[0].url).toBe('/api/accounts/acc%201/streaks-over-drops');
+		expect(calls[0].init.method).toBe('PUT');
+		expect(hdr(calls[0], 'X-CSRF-Token')).toBe('tok');
+		expect(JSON.parse(calls[0].init.body as string)).toEqual({ streaks_over_drops: true });
+	});
+
 	it('setPointsMode puts the mode with CSRF', async () => {
 		const { api, calls } = setup([{ status: 204 }]);
 		await api.setPointsMode('acc 1', 'drops_points');

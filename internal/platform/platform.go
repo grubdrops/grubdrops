@@ -91,6 +91,9 @@ type PubSubHooks struct {
 	// channel. Only channels added through RaidJoiner.SubscribeRaids
 	// emit it. Twitch may repeat it for the same raidID.
 	OnRaid func(channelID, raidID string)
+	// OnWatchStreak fires when community-points-user-v1.<uid> reports
+	// points earned for a watch streak on channelID.
+	OnWatchStreak func(channelID string)
 }
 
 // PubSubAware is an optional backend capability. Backends that expose
@@ -335,6 +338,31 @@ type PointsBalancer interface {
 // whatever their game. Twitch only.
 type ReadyDropLister interface {
 	ReadyDrops(ctx context.Context, s Session) ([]ReadyDrop, error)
+}
+
+// WatchStreak is the account's watch streak on one channel, as Twitch
+// reports it. StreamID and StreamStart are empty when the channel is
+// offline.
+type WatchStreak struct {
+	ChannelID   string
+	Login       string
+	Value       int
+	AchievedAt  time.Time
+	StreamID    string
+	StreamStart time.Time
+}
+
+// Owed reports whether the channel is live and the streak was last earned
+// before the current broadcast started: watching it now extends the streak.
+func (w WatchStreak) Owed() bool {
+	return !w.StreamStart.IsZero() && w.AchievedAt.Before(w.StreamStart)
+}
+
+// StreakReader is optional: the account's watch streaks. Only channels
+// where the account has a streak are listed; a channel missing from the
+// list is unknown. Twitch only.
+type StreakReader interface {
+	WatchStreaks(ctx context.Context, s Session) ([]WatchStreak, error)
 }
 
 // OwnedRewardLister is optional: the rewards the account already holds and

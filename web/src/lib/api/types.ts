@@ -349,6 +349,8 @@ export interface Account {
 	skip_sleep: boolean;
 	/** off: no Force watch, no points. drops_points: Force watch when no drop is live, bonus claimed while watching. points_only: no drops, Force watch channels only. */
 	points_mode: PointsMode;
+	/** true: a Twitch drop watch may leave for a Points watch channel owed its watch streak, then come back. */
+	streaks_over_drops: boolean;
 	auth: AccountAuth | null;
 }
 
