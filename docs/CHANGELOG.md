@@ -4,6 +4,8 @@ All notable changes to GrubDrops.
 
 ## [Unreleased]
 
+## [2.5.0] — 2026-12-06
+
 ### Added
 
 - **Named game lists with per-account skips (#105).** The Games page Lists rail replaces the own-list switch. Next to the Shared list you can make named lists ("+ New list"), and each account picks the list it mines from a dropdown. "Skip games…" on an account unticks games of its list for that account only, so an account can mine the Shared list minus one or two games and still get every game added to the Shared list later. Changing a list changes it for every account on it. The list editor has Copy Shared list, Copy from another list, Clear all, a "Save to apply" note after a copy, the game count on Save, and Delete list (its accounts go back to the Shared list). Its search takes a game name or a Twitch/Kick category link, like the main search. While a list editor or Skip games is open, that list's or account's row in the rail shows the unsaved count. The add-a-game search on Games has an arrow next to Add that adds the game, or a category link, to the Shared list, named lists, or several at once. Settings → account Mining has the same list picker and Skip games. Existing own lists turn into named lists named after their account, so every account keeps mining the same games. API: `/api/lists`, `GET /api/games/resolve?link=` (a category link's game, added to no list), `PUT /api/accounts/{id}/games` now takes `{list_id, skip}`, and accounts report `list_id`, `game_count` and `skip_count` in place of `own_games` and `own_game_count`.
@@ -14,6 +16,7 @@ All notable changes to GrubDrops.
 ### Changed
 
 - **A streak watch ends when Twitch confirms the streak (#106).** The account's PubSub socket now listens to `community-points-user-v1`. When Twitch awards the watch streak points, the streak watch ends at once and goes back to the list order or to the drop it left, instead of waiting out the 7 minutes. A second-channel watch confirmed this way counts as served too. 7 minutes stays the upper bound.
+- **Dependencies (#111).** age 1.4.0, goose 3.30.2, x/crypto 0.59.0, x/net 0.63.0 and the modernc SQLite driver 1.64.0. Sessions encrypted with the previous age version still decrypt.
 
 ### Fixed
 
