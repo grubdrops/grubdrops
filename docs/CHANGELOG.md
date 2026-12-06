@@ -14,6 +14,14 @@ All notable changes to GrubDrops.
 
 - **A streak watch ends when Twitch confirms the streak (#106).** The account's PubSub socket now listens to `community-points-user-v1`. When Twitch awards the watch streak points, the streak watch ends at once and goes back to the list order or to the drop it left, instead of waiting out the 7 minutes. A second-channel watch confirmed this way counts as served too. 7 minutes stays the upper bound.
 
+### Fixed
+
+- **Add-account buttons no longer run past the card.** The login method buttons (Android login, TV code, Import from TwitchDropsMiner) and other button rows in Settings now wrap at any width, not only on phones.
+- **The Kick cookies.txt box is full size in Settings.** In the Add an account dialog it showed one line with the cursor against its top edge. It now shows five lines with padding.
+- **The Kick cookies.txt hint links to kick.com.** It opens in a new tab, next to Get cookies.txt.
+- **The Kick tile in Add an account no longer has a gap.** Its "cookies.txt from your browser" line sits right under the name, lined up with the Twitch tile.
+- **Long names and translated labels no longer overflow.** Fixed on Home (Up next, game cards), Games (lists, skip and list dialogs), Claims, Points, Settings (labels, section heads, account rows, Updates, Health filters), the top bar (a long custom version label is cut short) and its phone toast, the version popover and the notification tabs.
+
 ## [2.4.2] — 2026-11-28
 
 ### Added

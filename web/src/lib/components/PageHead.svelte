@@ -95,6 +95,9 @@
 		font-size: 13px;
 		font-weight: 500;
 		color: var(--green);
+		min-width: 0;
+		max-width: 100%;
+		overflow-wrap: anywhere;
 	}
 	.dot {
 		width: 8px;

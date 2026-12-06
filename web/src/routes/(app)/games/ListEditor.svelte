@@ -295,6 +295,8 @@
 		gap: 6px;
 	}
 	.sel {
+		min-width: 0;
+		max-width: 100%;
 		height: 30px;
 		padding: 0 6px;
 		border: 1px solid var(--border);
@@ -473,6 +475,7 @@
 	}
 	.foot {
 		display: flex;
+		flex-wrap: wrap;
 		justify-content: flex-end;
 		gap: 8px;
 		margin-top: 18px;

@@ -379,7 +379,13 @@
 		<div class="field">
 			<label for="{uid}-cookies">{t('accounts.cookies_label')}</label>
 			<textarea class="inp ta" id="{uid}-cookies" rows="5" spellcheck="false" autocomplete="off" bind:value={cookies}></textarea>
-			<Hint text={t('accounts.cookies_help')} examples={[{ label: 'Get cookies.txt', href: COOKIES_EXT, icon: cookie }]} />
+			<Hint
+				text={t('accounts.cookies_help')}
+				examples={[
+					{ label: 'kick.com', href: 'https://kick.com', platform: 'kick' },
+					{ label: 'Get cookies.txt', href: COOKIES_EXT, icon: cookie }
+				]}
+			/>
 		</div>
 		<div class="inline wrap">
 			<label class="btn file">
@@ -517,7 +523,8 @@
 		color: var(--t2);
 		font-size: 12px;
 	}
-	.ta {
+	/* textarea.inp.ta: outranks the Settings page's global .inp height and padding. */
+	textarea.inp.ta {
 		height: auto;
 		padding: 8px 10px;
 		resize: vertical;
@@ -527,6 +534,11 @@
 	.file {
 		position: relative;
 		overflow: hidden;
+	}
+	.tdm .btn.file {
+		max-width: 100%;
+		white-space: normal;
+		text-align: center;
 	}
 	.file input {
 		position: absolute;
@@ -575,10 +587,10 @@
 	.steps li .btn {
 		margin-left: 8px;
 	}
+	.inline.wrap {
+		flex-wrap: wrap;
+	}
 	@media (max-width: 420px) {
-		.inline.wrap {
-			flex-wrap: wrap;
-		}
 		.inline.wrap .btn {
 			width: 100%;
 			justify-content: center;

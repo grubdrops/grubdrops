@@ -406,6 +406,10 @@
 		flex-wrap: wrap;
 		gap: 8px 14px;
 	}
+	.filters .seg {
+		max-width: 100%;
+		overflow-x: auto;
+	}
 	.seg .n {
 		margin-left: 6px;
 		color: var(--t3);

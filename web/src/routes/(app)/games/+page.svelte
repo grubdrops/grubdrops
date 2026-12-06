@@ -1232,6 +1232,8 @@
 		gap: 4px 8px;
 		color: var(--amber);
 		font-size: 13px;
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 	.links a {
 		color: var(--accent);
@@ -1267,12 +1269,13 @@
 			padding: 12px 14px;
 		}
 		.camp {
-			grid-template-columns: 14px 1fr 12px;
+			grid-template-columns: 14px minmax(0, 1fr) 12px;
 		}
 		.camps li small {
 			grid-column: 2;
 			grid-row: 2;
 			margin-top: -4px;
+			white-space: normal;
 		}
 	}
 </style>

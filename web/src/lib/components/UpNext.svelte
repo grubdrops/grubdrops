@@ -311,11 +311,16 @@
 		display: flex;
 		align-items: center;
 		gap: 6px;
+		flex-wrap: wrap;
 		padding: 8px 14px;
 		font-size: 12px;
 		font-weight: 600;
 		color: var(--t2);
 		border-top: 1px solid var(--border-soft);
+	}
+	.acct .pf-name {
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 	.queue {
 		list-style: none;

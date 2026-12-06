@@ -75,10 +75,16 @@
 </span>
 
 <style>
-	@media (max-width: 720px) {
+	@media (max-width: 900px) {
 		.ver .vfrom,
 		.ver .vtail {
 			display: none;
+		}
+		/* A long custom version (a dev or staging build) would push the icons off screen; the popover shows it whole. */
+		.ver {
+			max-width: calc(10ch + 12px);
+			overflow: hidden;
+			text-overflow: ellipsis;
 		}
 	}
 	.verwrap {
@@ -123,6 +129,17 @@
 	.pop[hidden] {
 		display: none;
 	}
+	/* The pill sits left of the GitHub and bell icons on a phone, so anchor the card to the screen edge instead. */
+	@media (max-width: 560px) {
+		.verwrap {
+			position: static;
+		}
+		.pop {
+			position: fixed;
+			top: 56px;
+			right: 16px;
+		}
+	}
 	h3 {
 		margin: 0;
 		font-size: 13px;
@@ -139,12 +156,14 @@
 		margin: 10px 0 0;
 		padding: 0 0 0 22px;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		gap: 3px;
 	}
 	li::marker {
 		color: var(--t2);
 	}
 	.note {
+		overflow-wrap: anywhere;
 		display: -webkit-box;
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 3;

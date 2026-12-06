@@ -392,6 +392,7 @@
 		font-size: 12px;
 		color: var(--t3);
 		margin-top: 2px;
+		overflow-wrap: anywhere;
 	}
 	a.kpi:hover .label {
 		color: var(--text);

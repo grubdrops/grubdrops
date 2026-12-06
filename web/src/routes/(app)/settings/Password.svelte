@@ -117,6 +117,11 @@
 		flex-wrap: wrap;
 		gap: 2px 8px;
 	}
+	.lbl b.with-chip .chip {
+		max-width: 100%;
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
 	/* Keep the password fields a readable width on wide screens. */
 	.card-body.pwform {
 		grid-template-columns: minmax(0, 560px);

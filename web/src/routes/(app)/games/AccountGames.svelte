@@ -118,6 +118,7 @@
 	}
 	.sel {
 		flex: 1;
+		min-width: 0;
 		height: 32px;
 		padding: 0 6px;
 		border: 1px solid var(--border);

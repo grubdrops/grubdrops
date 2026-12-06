@@ -145,5 +145,9 @@
 		margin: 0;
 		font-size: 17px;
 		font-weight: 600;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 </style>
