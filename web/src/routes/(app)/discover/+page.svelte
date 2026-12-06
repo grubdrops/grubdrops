@@ -3,6 +3,8 @@
 	import { replaceState } from '$app/navigation';
 	import { api } from '$lib/app';
 	import type { DiscoverCampaign, DiscoverResp, HiddenGame, Platform } from '$lib/api/types';
+	import { addToLists } from '$lib/add-to-lists';
+	import AddToLists from '$lib/components/AddToLists.svelte';
 	import BoxArt from '$lib/components/BoxArt.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import PageHead from '$lib/components/PageHead.svelte';
@@ -33,6 +35,9 @@
 	let sort = $state<DiscoverSort>('name');
 	let adding = $state<string | null>(null);
 	let addFailed = $state<string | null>(null);
+	// The last add's outcome, shown on the game's card.
+	let addedMsg = $state<{ name: string; text: string } | null>(null);
+	let listFailed = $state<{ name: string; text: string } | null>(null);
 	let showHidden = $state(false);
 	let hideFailed = $state<string | null>(null);
 
@@ -93,13 +98,24 @@
 	});
 	const refreshText = $derived(t(refreshLabel(refresh.busy, refresh.done, 'discover.refresh')));
 
-	async function add(name: string): Promise<void> {
+	/** Adds a game to Shared and each named list in ids; true when something took it. */
+	async function add(name: string, ids: string[]): Promise<boolean> {
 		adding = name;
 		addFailed = null;
+		addedMsg = null;
+		listFailed = null;
+		let ok = false;
 		try {
-			await api.addGame(name);
+			const r = await addToLists(api, live.lists, { id: '', name }, ids);
+			const done = [...(r.shared ? [t('games.shared_short')] : []), ...r.done];
+			ok = done.length > 0;
+			if (ok) addedMsg = { name, text: t('games.added_to', { game: r.game.name, lists: done.join(', ') }) };
+			if (r.missed.length > 0) listFailed = { name, text: t('games.add_to_failed', { lists: r.missed.join(', ') }) };
+			if (r.dupe !== null) addedMsg = { name, text: t('games.already', { n: r.dupe }) };
+			if (r.failed || r.linkErr !== null) addFailed = name;
+			if (r.done.length + r.missed.length > 0) live.lists = await api.lists();
 		} catch {
-			addFailed = name;
+			/* the lists event refetches */
 		} finally {
 			adding = null;
 		}
@@ -108,6 +124,7 @@
 		} catch {
 			/* the games event refetches */
 		}
+		return ok;
 	}
 
 	/** Hides or shows a game. The list updates at once and rolls back on failure. */
@@ -254,12 +271,15 @@
 						<div class="status">
 							<h3 class="gname">{g.name}</h3>
 							<span class="pfs">{#each g.platforms as p (`${g.key}:${p}`)}<PlatformMark platform={p} size="sm" />{/each}</span>
-							<button
-								type="button"
-								class="add-btn"
-								disabled={g.added || adding !== null}
-								onclick={() => add(g.name)}>{g.added ? t('discover.added') : t('discover.add')}</button
-							>
+							<span class="add-slot">
+								<AddToLists
+									game={{ id: '', name: g.name }}
+									onShared={g.added}
+									label={g.added ? t('discover.added') : t('discover.add')}
+									disabled={adding !== null}
+									onadd={(ids) => add(g.name, ids)}
+								/>
+							</span>
 							{#if isHidden}
 								<button type="button" class="hide-btn" onclick={() => setHidden(g, false)}
 									><Icon name="eye" size={14} />{t('discover.unhide')}</button
@@ -274,6 +294,8 @@
 								>
 							{/if}
 						</div>
+						{#if addedMsg?.name === g.name}<p class="ok" role="status">{addedMsg.text}</p>{/if}
+						{#if listFailed?.name === g.name}<p class="err" role="alert">{listFailed.text}</p>{/if}
 						{#if addFailed === g.name}<p class="err" role="alert">{t('discover.add_failed', { game: g.name })}</p>{/if}
 						{#if hideFailed === g.key}<p class="err" role="alert">{t('discover.hidden_failed', { game: g.name })}</p>{/if}
 						<ul class="camps">
@@ -363,7 +385,6 @@
 	.btn:focus-visible,
 	.seg button:focus-visible,
 	.chip:focus-visible,
-	.add-btn:focus-visible,
 	.search:focus-visible {
 		outline: 2px solid var(--accent);
 		outline-offset: 2px;
@@ -495,7 +516,6 @@
 		border: 1px solid var(--border-soft);
 		border-radius: 10px;
 		background: var(--surface);
-		overflow: hidden;
 	}
 	.game + .game {
 		margin-top: 10px;
@@ -503,6 +523,7 @@
 	.artw {
 		position: relative;
 		overflow: hidden;
+		border-radius: 9px 0 0 9px;
 		display: grid;
 		min-height: 112px;
 	}
@@ -536,27 +557,15 @@
 		display: inline-flex;
 		gap: 4px;
 	}
-	.add-btn {
+	.add-slot {
 		margin-left: auto;
-		font-size: 12.5px;
-		font-weight: 500;
-		padding: 4px 10px;
-		border-radius: 6px;
-		border: 1px solid var(--border);
-		background: var(--surface);
-		color: var(--text);
-		cursor: pointer;
-		white-space: nowrap;
+		display: inline-flex;
+		align-items: center;
 	}
-	.add-btn:hover:not(:disabled) {
-		border-color: var(--accent);
-		color: var(--accent);
-	}
-	.add-btn:disabled {
-		color: var(--t2);
-		background: none;
-		border-color: transparent;
-		cursor: default;
+	.ok {
+		margin: 0;
+		font-size: 12px;
+		color: var(--green);
 	}
 	.hide-btn {
 		display: inline-flex;
