@@ -51,7 +51,8 @@
 		not_linked: 'campaign.blocked_link',
 		precondition: 'campaign.blocked_precondition',
 		skipped: 'campaign.blocked_skipped',
-		cooldown: 'campaign.blocked_cooldown'
+		cooldown: 'campaign.blocked_cooldown',
+		no_time: 'campaign.blocked_no_time'
 	} as const;
 
 	/** Why a started drop waits: its block reason, else it is queued. */

@@ -447,3 +447,36 @@ func TestNextCooldown_Earliest(t *testing.T) {
 		t.Fatal("no cooldown must be zero")
 	}
 }
+
+func TestBuild_NoTimeBlocksOnlyUnreachableDrops(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	c := camp("c", "twitch", "Rust", ben("h1", 60), ben("h2", 120), ben("h3", 180), ben("h4", 240), ben("h5", 300))
+	c.EndsAt = now.Add(3 * time.Hour)
+	res := Build(Input{Games: rust, Campaigns: []platform.Campaign{c}, Now: now})
+	// h3 needs exactly the 3 hours left, so it stays.
+	eq(t, ids(res.Queue), []string{"h1", "h2", "h3"})
+	if len(res.Blocked) != 2 || res.Blocked[0].Benefit.ID != "h4" || res.Blocked[0].Reason != ReasonNoTime || res.Blocked[1].Benefit.ID != "h5" {
+		t.Fatalf("blocked=%+v", res.Blocked)
+	}
+
+	// Watched minutes count: 200 of 240 leaves 40, which fits.
+	res = Build(Input{Games: rust, Campaigns: []platform.Campaign{c}, Now: now,
+		Progress: []platform.Progress{{BenefitID: "h4", MinutesWatched: 200}}})
+	eq(t, ids(res.Queue), []string{"h1", "h2", "h3", "h4"})
+
+	// A zero Now never gates.
+	eq(t, ids(Build(Input{Games: rust, Campaigns: []platform.Campaign{c}}).Queue), []string{"h1", "h2", "h3", "h4", "h5"})
+}
+
+func TestBuild_NoTimeMovesOnToNextCampaign(t *testing.T) {
+	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
+	late := camp("late", "twitch", "Rust", ben("r1", 120))
+	late.EndsAt = now.Add(30 * time.Minute)
+	ow := camp("ow", "twitch", "Overwatch", ben("o1", 60))
+	ow.EndsAt = now.Add(48 * time.Hour)
+	games := []Game{{Name: "Rust"}, {Name: "Overwatch"}}
+	for _, p := range []Priority{PriorityOrdered, PriorityEndingSoonest} {
+		res := Build(Input{Games: games, Campaigns: []platform.Campaign{late, ow}, Now: now, Priority: p})
+		eq(t, ids(res.Queue), []string{"o1"})
+	}
+}

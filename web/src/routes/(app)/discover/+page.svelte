@@ -51,8 +51,8 @@
 
 	const chosen = $derived(live.games?.games ?? []);
 	const split = $derived(splitByStart(data?.campaigns ?? [], data?.upcoming ?? [], now));
-	const liveGroups = $derived(groupByGame(split.live, chosen));
-	const upGroups = $derived(groupUpcoming(split.upcoming, chosen));
+	const liveGroups = $derived(groupByGame(split.live, chosen, live.lists));
+	const upGroups = $derived(groupUpcoming(split.upcoming, chosen, live.lists));
 	const groups = $derived(tab === 'upcoming' ? upGroups : liveGroups);
 	const hidden = $derived(data?.hidden ?? []);
 	const hiddenKeys = $derived(new Set(hidden.map((h) => h.key)));
@@ -274,8 +274,8 @@
 							<span class="add-slot">
 								<AddToLists
 									game={{ id: '', name: g.name }}
-									onShared={g.added}
-									label={g.added ? t('discover.added') : t('discover.add')}
+									onShared={g.onShared}
+									label={g.onShared ? t('discover.added') : t('discover.add')}
 									disabled={adding !== null}
 									onadd={(ids) => add(g.name, ids)}
 								/>
@@ -294,6 +294,7 @@
 								>
 							{/if}
 						</div>
+						{#if g.lists.length > 0}<p class="on">{t('games.on_where', { where: g.lists.join(', ') })}</p>{/if}
 						{#if addedMsg?.name === g.name}<p class="ok" role="status">{addedMsg.text}</p>{/if}
 						{#if listFailed?.name === g.name}<p class="err" role="alert">{listFailed.text}</p>{/if}
 						{#if addFailed === g.name}<p class="err" role="alert">{t('discover.add_failed', { game: g.name })}</p>{/if}
@@ -566,6 +567,11 @@
 		margin: 0;
 		font-size: 12px;
 		color: var(--green);
+	}
+	.on {
+		margin: 0;
+		font-size: 12px;
+		color: var(--t3);
 	}
 	.hide-btn {
 		display: inline-flex;

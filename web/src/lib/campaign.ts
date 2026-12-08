@@ -28,7 +28,8 @@ const BLOCKED: Record<string, string> = {
 	not_linked: 'campaign.blocked_link',
 	precondition: 'campaign.blocked_precondition',
 	skipped: 'campaign.blocked_skipped',
-	cooldown: 'campaign.blocked_cooldown'
+	cooldown: 'campaign.blocked_cooldown',
+	no_time: 'campaign.blocked_no_time'
 };
 
 /** i18n key for a cell's status text. Accruing and claimable show minutes instead. */

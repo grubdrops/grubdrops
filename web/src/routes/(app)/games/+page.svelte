@@ -523,7 +523,7 @@
 <style>
 	.cols.with-rail {
 		display: grid;
-		grid-template-columns: 250px minmax(0, 1fr);
+		grid-template-columns: 280px minmax(0, 1fr);
 		gap: 22px;
 		align-items: start;
 	}

@@ -64,7 +64,10 @@ type gameJSON struct {
 }
 
 type gamesJSON struct {
-	Games      []gameJSON `json:"games"`
+	Games []gameJSON `json:"games"`
+	// Listed are the games off the Shared list that a named list some
+	// account mines holds, by name. Their Priority is 0.
+	Listed     []gameJSON `json:"listed"`
 	LastScanAt *string    `json:"last_scan_at"`
 	NextScanAt *string    `json:"next_scan_at"`
 }
@@ -117,11 +120,26 @@ func (s *server) gamesChanged() {
 	}
 }
 
-// gamesView builds the chosen games in priority order with their live state.
+// gamesView builds the chosen games in priority order, then the games only
+// named lists hold, with their live state.
 func (s *server) gamesView(r *http.Request) (gamesJSON, error) {
 	chosen, err := s.d.Chosen.List(r.Context())
 	if err != nil {
 		return gamesJSON{}, err
+	}
+	shared := len(chosen)
+	inUse, err := s.d.Chosen.InUse(r.Context())
+	if err != nil {
+		return gamesJSON{}, err
+	}
+	onShared := make(map[string]bool, shared)
+	for _, c := range chosen {
+		onShared[c.ID] = true
+	}
+	for _, c := range inUse {
+		if !onShared[c.ID] {
+			chosen = append(chosen, c)
+		}
 	}
 	games := make([]plan.Game, len(chosen))
 	for i, c := range chosen {
@@ -160,14 +178,17 @@ func (s *server) gamesView(r *http.Request) (gamesJSON, error) {
 			}
 		}
 	}
-	out := gamesJSON{Games: make([]gameJSON, len(chosen))}
+	out := gamesJSON{Games: make([]gameJSON, 0, shared), Listed: make([]gameJSON, 0, len(chosen)-shared)}
 	var last time.Time
 	for i, c := range chosen {
 		g := gameJSON{
-			ID: c.ID, Name: c.Name, Slug: c.Slug, TwitchName: c.TwitchName, Priority: i + 1,
+			ID: c.ID, Name: c.Name, Slug: c.Slug, TwitchName: c.TwitchName,
 			BoxArtURL: boxArtURL(c.Name, c.TwitchGameID), State: "no_campaign",
 			Campaigns: []gameCampaignJSON{}, NeedsLink: []needsLinkJSON{},
 			PausedHolders: holders[i],
+		}
+		if i < shared {
+			g.Priority = i + 1
 		}
 		if i < len(statuses) {
 			if c.TwitchGameID == "" {
@@ -218,7 +239,11 @@ func (s *server) gamesView(r *http.Request) (gamesJSON, error) {
 			// Every drop is claimed or skipped on every account.
 			g.State = "done"
 		}
-		out.Games[i] = g
+		if i < shared {
+			out.Games = append(out.Games, g)
+		} else {
+			out.Listed = append(out.Listed, g)
+		}
 	}
 	out.LastScanAt = rfc3339(last)
 	out.NextScanAt = rfc3339(next)

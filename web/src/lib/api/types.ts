@@ -113,7 +113,7 @@ export interface Target {
 
 export interface Blocked {
 	target: Target;
-	reason: 'not_linked' | 'precondition' | 'skipped' | 'cooldown';
+	reason: 'not_linked' | 'precondition' | 'skipped' | 'cooldown' | 'no_time';
 }
 
 export interface Runner {
@@ -190,6 +190,8 @@ export interface LinkRecheck {
 
 export interface GamesResp {
 	games: Game[];
+	/** Games off the Shared list that a named list some account mines holds, by name; priority 0. */
+	listed?: Game[];
 	last_scan_at: string | null;
 	next_scan_at: string | null;
 }

@@ -852,6 +852,7 @@
   "campaign.blocked_precondition": "需要先完成前一个掉宝",
   "campaign.blocked_skipped": "已跳过",
   "campaign.blocked_cooldown": "下个时段开放",
+  "campaign.blocked_no_time": "结束前来不及",
   "campaign.opens_in": "{left} 后开放",
   "campaign.opening": "即将开放",
   "campaign.repeat_day": "第 {n} 天，共 {total} 天",

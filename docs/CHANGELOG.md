@@ -4,6 +4,13 @@ All notable changes to GrubDrops.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Drops that can't finish before their campaign ends are skipped (#114).** The planner compares each drop's minutes left with the time left before the campaign ends, in both Priority order and Ending soonest. A drop that can't make it reads "Ends too soon" and mining moves on to the next drop or game. Earlier drops of the same campaign that still fit keep mining.
+- **Home shows games from named lists (#115).** A game only on a named list now gets a card under Active games while an account mines it, waits for it or has it queued. Before, it showed only in Up next. `GET /api/games` lists these games under `listed`.
+- **Discover counts named lists (#115).** "Hide added" also hides games that are only on a named list, and such a game's card says which lists it is on.
+- **Account names fit in the Games Lists rail (#115).** On desktop the rail is wider and each account's list dropdown and "Skip games…" sit on their own line, so names no longer cut off and "Skip games…" no longer wraps.
+
 ## [2.5.0] — 2026-12-06
 
 ### Added

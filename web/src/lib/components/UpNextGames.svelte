@@ -48,7 +48,7 @@
 	const shown = $derived(drag ? moveItem(groups, drag.from, drag.to) : groups);
 	const custom = $derived(anyCustom(live.runners));
 	const total = $derived(groups.reduce((n, g) => n + g.drops, 0));
-	const art = $derived(artLookup(live.games?.games ?? []));
+	const art = $derived(artLookup([...(live.games?.games ?? []), ...(live.games?.listed ?? [])]));
 	const perm = $derived(t('inventory.upnext_temporary', { games: '\u0000' }).split('\u0000'));
 
 	async function commit(from: number, to: number): Promise<void> {

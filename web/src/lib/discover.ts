@@ -1,4 +1,4 @@
-import type { DiscoverCampaign, Game, Platform } from '$lib/api/types';
+import type { DiscoverCampaign, Game, GameList, Platform } from '$lib/api/types';
 import { normName } from '$lib/home';
 
 /** Mirrors Go gameslug.Slug: "Tom's Game!!" -> "toms-game". */
@@ -37,7 +37,12 @@ export interface DiscoverGroup {
 	box_art_url: string;
 	platforms: Platform[];
 	campaigns: DiscoverCampaign[];
+	/** On the Shared list or a named list. */
 	added: boolean;
+	/** On the Shared list. */
+	onShared: boolean;
+	/** Names of the named lists that hold the game. */
+	lists: string[];
 }
 
 function endMs(c: DiscoverCampaign): number {
@@ -52,23 +57,34 @@ function startMs(c: DiscoverCampaign): number {
 
 /**
  * Campaigns grouped by game slug, games A to Z, campaigns soonest ending first.
- * Twitch box art wins: it is keyed by the Twitch game id.
+ * Twitch box art wins: it is keyed by the Twitch game id. chosen is the Shared
+ * list; lists are the named lists.
  */
-export function groupByGame(campaigns: DiscoverCampaign[], chosen: ChosenName[]): DiscoverGroup[] {
+export function groupByGame(
+	campaigns: DiscoverCampaign[],
+	chosen: ChosenName[],
+	lists: Pick<GameList, 'name' | 'games'>[] = []
+): DiscoverGroup[] {
 	const keys = chosenKeys(chosen);
+	const named = lists.map((l) => ({ name: l.name, keys: chosenKeys(l.games.map((g) => ({ name: g.name, slug: '' }))) }));
 	const byKey = new Map<string, DiscoverGroup>();
 	for (const c of campaigns) {
 		const key = gameSlug(c.game) || normName(c.game);
 		if (!key) continue;
 		let g = byKey.get(key);
 		if (!g) {
+			const has = (k: Set<string>) => k.has(normName(c.game)) || k.has(key);
+			const onShared = has(keys);
+			const on = named.filter((l) => has(l.keys)).map((l) => l.name);
 			g = {
 				key,
 				name: c.game,
 				box_art_url: c.box_art_url,
 				platforms: [],
 				campaigns: [],
-				added: keys.has(normName(c.game)) || keys.has(key)
+				added: onShared || on.length > 0,
+				onShared,
+				lists: on
 			};
 			byKey.set(key, g);
 		}
@@ -162,8 +178,12 @@ export function splitByStart(
 }
 
 /** Upcoming campaigns grouped by game, soonest start first for games and their campaigns. */
-export function groupUpcoming(campaigns: DiscoverCampaign[], chosen: ChosenName[]): DiscoverGroup[] {
-	const groups = groupByGame(campaigns, chosen);
+export function groupUpcoming(
+	campaigns: DiscoverCampaign[],
+	chosen: ChosenName[],
+	lists: Pick<GameList, 'name' | 'games'>[] = []
+): DiscoverGroup[] {
+	const groups = groupByGame(campaigns, chosen, lists);
 	for (const g of groups) g.campaigns.sort((a, b) => startMs(a) - startMs(b) || a.name.localeCompare(b.name));
 	return groups.sort((a, b) => startMs(a.campaigns[0]) - startMs(b.campaigns[0]) || byName(a, b));
 }

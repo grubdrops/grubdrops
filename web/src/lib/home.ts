@@ -61,61 +61,86 @@ function onCard(r: Runner, paused: ReadonlySet<string>): boolean {
 }
 
 /**
- * Cards in priority order. A card lists only the accounts mining its game;
- * notMining lists the rest. A runner game matches the card by name, slug or
- * Twitch name, like the Go planner.
+ * Cards in priority order, then the active games only named lists hold
+ * (listed): mining, waiting, paused or queued. A card lists only the accounts
+ * mining its game; notMining lists the rest. A runner game matches the card
+ * by name, slug or Twitch name, like the Go planner.
  */
 export function gameCards(
   g: Game[],
   r: Runner[],
   paused: ReadonlySet<string> = new Set(),
+  listed: Game[] = [],
 ): GameCard[] {
   const sorted = g.slice().sort((a, b) => a.priority - b.priority);
-  return sorted.map((game, i) => {
-    const rank = i + 1;
-    const keys = new Set(
-      [
-        normName(game.name),
-        normName(game.slug ?? ""),
-        normName(game.twitch_name ?? ""),
-      ].filter(Boolean),
-    );
-    const isThis = (name: string) => keys.has(normName(name));
-    const rows = r
-      .filter((x) => onCard(x, paused) && isThis(x.current!.game))
-      .map(row)
-      .sort((a, b) => b.progress - a.progress);
-    const targets: Holder[] = [];
-    for (const x of r) {
-      if (paused.has(x.account_id)) continue;
-      for (const t of x.up_next)
-        if (isThis(t.game))
-          targets.push({
-            t,
-            by: x.account_name,
-            platform: x.platform,
-            idle: !x.current,
-            out: x.state === "needs_login",
-          });
-    }
-    const seen = new Set<string>();
-    const queued = targets
-      .filter((x) => !seen.has(x.t.benefit_id) && seen.add(x.t.benefit_id))
-      .map((x) => x.t);
-    return {
-      game,
-      rank,
-      pos: rank,
-      size: rank <= 2 ? "lg" : "sm",
-      rows,
-      queued,
-      waitFor: waitFor(
-        targets.filter((x) => !x.out),
-        game.paused_holders,
-      ),
-      moreInUpNext: queued.length,
-    };
-  });
+  const cards = sorted.map((game, i) => card(game, i + 1, r, paused));
+  for (const game of listed) {
+    const c = card(game, cards.length + 1, r, paused);
+    if (tier(c) < 2) cards.push(c);
+  }
+  return cards;
+}
+
+function card(
+  game: Game,
+  rank: number,
+  r: Runner[],
+  paused: ReadonlySet<string>,
+): GameCard {
+  const keys = new Set(
+    [
+      normName(game.name),
+      normName(game.slug ?? ""),
+      normName(game.twitch_name ?? ""),
+    ].filter(Boolean),
+  );
+  const isThis = (name: string) => keys.has(normName(name));
+  const rows = r
+    .filter((x) => onCard(x, paused) && isThis(x.current!.game))
+    .map(row)
+    .sort((a, b) => b.progress - a.progress);
+  const targets: Holder[] = [];
+  for (const x of r) {
+    if (paused.has(x.account_id)) continue;
+    for (const t of x.up_next)
+      if (isThis(t.game))
+        targets.push({
+          t,
+          by: x.account_name,
+          platform: x.platform,
+          idle: !x.current,
+          out: x.state === "needs_login",
+        });
+  }
+  const seen = new Set<string>();
+  const queued = targets
+    .filter((x) => !seen.has(x.t.benefit_id) && seen.add(x.t.benefit_id))
+    .map((x) => x.t);
+  return {
+    game,
+    rank,
+    pos: rank,
+    size: rank <= 2 ? "lg" : "sm",
+    rows,
+    queued,
+    waitFor: waitFor(
+      targets.filter((x) => !x.out),
+      game.paused_holders,
+    ),
+    moreInUpNext: queued.length,
+  };
+}
+
+/** 0 mining, 1 waiting, queued or paused, 2 the rest. */
+function tier(c: GameCard): number {
+  if (c.game.state === "mining" || c.rows.length > 0) return 0;
+  if (
+    c.game.state === "waiting" ||
+    c.game.state === "paused" ||
+    c.queued.length > 0
+  )
+    return 1;
+  return 2;
 }
 
 type Holder = {
@@ -207,14 +232,6 @@ export function visibleCards(
   cards: GameCard[],
   max = 7,
 ): { shown: GameCard[]; hidden: number } {
-  const tier = (c: GameCard) =>
-    c.game.state === "mining" || c.rows.length > 0
-      ? 0
-      : c.game.state === "waiting" ||
-          c.game.state === "paused" ||
-          c.queued.length > 0
-        ? 1
-        : 2;
   const ordered = [0, 1, 2].flatMap((n) => cards.filter((c) => tier(c) === n));
   const shown = ordered
     .slice(0, max)

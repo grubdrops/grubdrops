@@ -247,6 +247,8 @@ export function createLive(deps: LiveDeps): LiveStore {
 		src.addEventListener('lists', () => {
 			touch();
 			void quiet(loadLists());
+			// Games off the Shared list ride /api/games as listed.
+			void quiet(loadGames());
 		});
 		src.addEventListener('force_watch', () => {
 			touch();

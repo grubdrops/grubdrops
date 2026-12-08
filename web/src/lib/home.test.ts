@@ -77,6 +77,16 @@ describe('gameCards', () => {
 		expect(c[1].waitFor).toEqual({ kind: 'account', account: 'hJune', platform: 'twitch' });
 		expect(c[3].moreInUpNext).toBe(0);
 	});
+	it('appends active games only named lists hold', () => {
+		const all = G();
+		const shared = all.filter((g) => g.name !== 'Rust');
+		const rust = { ...all.find((g) => g.name === 'Rust')!, priority: 0 };
+		const idle = { ...all[1], id: 'g_idle', name: 'Idle Game', slug: 'idle-game', twitch_name: '', state: 'no_campaign' as const };
+		const c = gameCards(shared, R(), new Set(), [rust, idle]);
+		expect(c.map((x) => x.game.name)).toEqual([...shared.map((g) => g.name), 'Rust']);
+		expect(c.at(-1)!.rows.map((x) => x.runner.account_name)).toEqual(['hJune', 'grub_alt']);
+		expect(c.at(-1)!.rank).toBe(shared.length + 1);
+	});
 	it('an idle account with the drop queued waits for a live channel', () => {
 		const r = R();
 		r[0].current = null;

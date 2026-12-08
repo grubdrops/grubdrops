@@ -31,8 +31,8 @@ type Input struct {
 	NotLinked map[string]bool // benefit IDs whose claim the platform refused until linked
 	Order     []string        // session Up next override, benefit IDs
 	Priority  Priority        // campaign order; zero value is PriorityOrdered
-	// Now gates repeat days on Progress.NextEligibleAt. The zero value never
-	// gates.
+	// Now gates repeat days on Progress.NextEligibleAt and drops that cannot
+	// finish before their campaign ends. The zero value never gates.
 	Now time.Time
 }
 
@@ -61,6 +61,9 @@ const (
 	ReasonSkipped      Reason = "skipped"
 	// ReasonCooldown marks a repeat day whose window has not opened yet.
 	ReasonCooldown Reason = "cooldown"
+	// ReasonNoTime marks a drop with more minutes left than the campaign has
+	// before it ends.
+	ReasonNoTime Reason = "no_time"
 )
 
 type Blocked struct {
@@ -205,6 +208,8 @@ func Build(in Input) Result {
 				e.blocked = append(e.blocked, Blocked{Target: t, Reason: ReasonPrecondition})
 			case b.Repeat != nil && !in.Now.IsZero() && in.Now.Before(eligible[b.ID]):
 				e.blocked = append(e.blocked, Blocked{Target: t, Reason: ReasonCooldown, Until: eligible[b.ID]})
+			case noTime(in.Now, c.EndsAt, b.RequiredMinutes-t.Minutes):
+				e.blocked = append(e.blocked, Blocked{Target: t, Reason: ReasonNoTime})
 			default:
 				e.targets = append(e.targets, t)
 			}
@@ -262,6 +267,12 @@ func Unlinked(c platform.Campaign) bool {
 		return platform.TwitchNeedsLink(c)
 	}
 	return c.AccountLinkChecked && !c.AccountLinked
+}
+
+// noTime reports whether rem minutes of watching, started at now, run past
+// end. A zero now or end never gates, nor does a drop with nothing left.
+func noTime(now, end time.Time, rem int) bool {
+	return rem > 0 && !now.IsZero() && !end.IsZero() && now.Add(time.Duration(rem)*time.Minute).After(end)
 }
 
 func unmetPrecondition(b platform.DropBenefit, claimed map[string]bool) bool {

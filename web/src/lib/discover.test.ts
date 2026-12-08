@@ -77,6 +77,15 @@ describe('groupByGame', () => {
 	it('flags chosen games', () => {
 		expect(groups.map((g) => g.added)).toEqual([true, false]);
 	});
+	it('counts named lists as added, apart from Shared', () => {
+		const [apex, rust] = groupByGame(camps, [{ name: 'Apex Legends', slug: 'apex-legends' }], [
+			{ name: 'Alt', games: [{ id: 'g_rust', name: 'Rust' }] },
+			{ name: 'Main', games: [{ id: 'g_ow', name: 'Overwatch' }] }
+		]);
+		expect([apex.added, apex.onShared, apex.lists]).toEqual([true, true, []]);
+		expect([rust.added, rust.onShared, rust.lists]).toEqual([true, false, ['Alt']]);
+		expect(filterGroups([apex, rust], { q: '', platform: 'all', hideAdded: true })).toEqual([]);
+	});
 });
 
 describe('filterGroups', () => {

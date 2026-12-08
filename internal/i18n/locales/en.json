@@ -852,6 +852,7 @@
   "campaign.blocked_precondition": "Needs earlier drop",
   "campaign.blocked_skipped": "Skipped",
   "campaign.blocked_cooldown": "Opens next window",
+  "campaign.blocked_no_time": "Ends too soon",
   "campaign.opens_in": "Opens in {left}",
   "campaign.opening": "Opening now",
   "campaign.repeat_day": "Day {n} of {total}",

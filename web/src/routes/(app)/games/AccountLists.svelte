@@ -123,10 +123,12 @@
 							>{tn('games.count_games', a.game_count)}{#if a.skip_count > 0}{' '}<span class="nw">· {t('games.skips', { n: a.skip_count })}</span>{/if}</small
 						>
 					{/if}
-					<button type="button" class="lnk sm" onclick={() => show({ kind: 'skips', account: a })}>{t('games.skip_games')}</button>
+					<span class="ctl">
+						<ListSelect value={a.list_id} label={t('games.list_for', { name: a.name })} disabled={busy === a.id} onpick={(id) => setList(a, id)} />
+						<button type="button" class="lnk sm" onclick={() => show({ kind: 'skips', account: a })}>{t('games.skip_games')}</button>
+					</span>
 					{#if failed === a.id}<small class="bad" role="alert">{t('accounts.games_failed')}</small>{/if}
 				</span>
-				<ListSelect value={a.list_id} label={t('games.list_for', { name: a.name })} disabled={busy === a.id} onpick={(id) => setList(a, id)} />
 			</li>
 		{/each}
 	</ul>
@@ -255,10 +257,15 @@
 		font-size: 12px;
 		text-decoration: underline;
 		cursor: pointer;
+		white-space: nowrap;
 		flex: none;
 	}
-	.who .lnk {
-		margin-top: 2px;
+	.ctl {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px 10px;
+		margin-top: 6px;
 	}
 	.lnk:hover {
 		color: var(--text);
