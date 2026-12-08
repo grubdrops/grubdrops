@@ -663,3 +663,35 @@ export interface NotificationsEvent {
 	item?: AppNotification;
 	read?: boolean;
 }
+
+export type SubKind = 'paid' | 'prime' | 'gift';
+
+export interface Sub {
+	channel: string;
+	display_name: string;
+	tier: string;
+	kind: SubKind;
+	gifter: string;
+	ends_at: string | null;
+	renews_at: string | null;
+}
+
+export interface FollowSync {
+	on: boolean;
+	added: number;
+	/** Followed channels left out because the account reached max. */
+	skipped: number;
+	/** Most channels the sync keeps for one account. */
+	max: number;
+	at: string | null;
+	error: string;
+}
+
+export interface AccountSubs {
+	account_id: string;
+	platform: Platform;
+	subs: Sub[];
+	error: string;
+	fetched_at: string | null;
+	follow: FollowSync;
+}
