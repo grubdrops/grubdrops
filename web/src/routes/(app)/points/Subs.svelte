@@ -1,16 +1,16 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import { api } from '$lib/app';
-	import type { Account, AccountSubs, Platform, PrimeStatus, Sub } from '$lib/api/types';
+	import type { Account, AccountSubs, Platform, Sub } from '$lib/api/types';
 	import Icon from '$lib/components/Icon.svelte';
-	import { clock, relTime, shortDate } from '$lib/format';
+	import NewPill from '$lib/components/NewPill.svelte';
+	import { relTime, shortDate } from '$lib/format';
 	import { t } from '$lib/i18n/index.svelte';
 	import { prefs } from '$lib/prefs.svelte';
 
 	/**
 	 * Per account of the open tab: its active subscriptions (gifted ones
-	 * included), the followed-channel sync switch and, on Twitch, the channel
-	 * the Prime credit renews.
+	 * included) and the followed-channel sync switch.
 	 */
 	let { tab, accounts }: { tab: Platform; accounts: Account[] } = $props();
 
@@ -18,9 +18,6 @@
 	let loading = $state(false);
 	let failed = $state(false);
 	let now = $state(Date.now());
-	let prime = $state<Record<string, string>>({});
-	let primeErr = $state<Record<string, string>>({});
-	let primeSaved = $state<Record<string, boolean>>({});
 	let busy = $state<Record<string, boolean>>({});
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -31,7 +28,6 @@
 		loading = true;
 		try {
 			rows = (await api.subscriptions(refresh)).accounts;
-			for (const r of rows) if (r.prime && !(r.account_id in prime)) prime[r.account_id] = r.prime.channel;
 			failed = false;
 		} catch {
 			failed = true;
@@ -64,22 +60,6 @@
 		}
 	}
 
-	async function savePrime(e: SubmitEvent, r: AccountSubs): Promise<void> {
-		e.preventDefault();
-		const id = r.account_id;
-		primeErr[id] = '';
-		primeSaved[id] = false;
-		try {
-			await api.setPrimeChannel(id, (prime[id] ?? '').trim());
-			primeSaved[id] = true;
-			reloadSoon();
-		} catch (err) {
-			primeErr[id] = (err as { code?: string }).code === 'bad_channel' ? t('subs.prime_bad') : t('subs.prime_failed');
-		}
-	}
-
-	const when = (iso: string) => t('subs.at', { date: shortDate(iso, prefs.zone), time: clock(iso, prefs.zone, prefs.fmt) });
-
 	function kindText(s: Sub): string {
 		if (s.kind === 'prime') return t('subs.kind_prime');
 		if (s.kind === 'gift') return s.gifter ? t('subs.kind_gift', { name: s.gifter }) : t('subs.kind_gift_anon');
@@ -92,40 +72,23 @@
 		return '';
 	}
 
-	const PRIME_TEXT: Record<Exclude<PrimeStatus, ''>, string> = {
-		off: 'subs.prime_off',
-		waiting: 'subs.prime_waiting',
-		retrying: 'subs.prime_retrying',
-		unavailable: 'subs.prime_unavailable',
-		no_prime: 'subs.prime_no_prime',
-		no_channel: 'subs.prime_no_channel',
-		renewed: 'subs.prime_renewed',
-		error: 'subs.prime_error',
-		no_session: 'subs.prime_no_session'
-	};
-
-	function primeLine(r: AccountSubs): string {
-		const p = r.prime;
-		if (!p) return '';
-		if (!p.status) return t('subs.prime_pending');
-		return t(PRIME_TEXT[p.status], {
-			when: p.next ? when(p.next) : '–',
-			error: p.error,
-			channel: p.last_channel || p.channel
-		});
-	}
+	/** The server's follow sync error for a login that cannot list its follows. */
+	const UNSUPPORTED = 'not supported for this login';
 
 	function syncLine(r: AccountSubs): string {
-		if (!r.follow.on) return t('subs.sync_sub');
+		if (!r.follow.on) return t('subs.sync_sub', { max: r.follow.max });
+		if (r.follow.error === UNSUPPORTED) return t('subs.sync_unsupported');
 		if (r.follow.error) return t('subs.sync_failed', { error: r.follow.error });
 		if (!r.follow.at) return t('subs.sync_pending');
-		return t('subs.sync_state', { n: r.follow.added, time: relTime(r.follow.at, now) });
+		const line = t('subs.sync_state', { n: r.follow.added, time: relTime(r.follow.at, now) });
+		if (!r.follow.skipped) return line;
+		return line + ' · ' + t('subs.sync_capped', { n: r.follow.skipped, max: r.follow.max });
 	}
 </script>
 
 <section class="subs" aria-labelledby="subs-h">
 	<div class="head">
-		<h2 class="rh" id="subs-h">{t('subs.title')}</h2>
+		<h2 class="rh" id="subs-h">{t('subs.title')}<NewPill since="2.6" /></h2>
 		<button type="button" class="btn" class:spin={loading} disabled={loading} onclick={() => load(true)}
 			><Icon name="refresh" />{t('subs.refresh')}</button
 		>
@@ -175,26 +138,6 @@
 						{/each}
 					{/if}
 				</div>
-
-				{#if r.prime}
-					<form class="prime" onsubmit={(e) => savePrime(e, r)}>
-						<label for="pc-{a.id}"><b>{t('subs.prime')}</b><small>{t('subs.prime_sub')}</small></label>
-						<span class="row">
-							<input
-								id="pc-{a.id}"
-								type="text"
-								autocomplete="off"
-								spellcheck="false"
-								placeholder={t('subs.prime_placeholder')}
-								bind:value={prime[a.id]}
-								oninput={() => (primeSaved[a.id] = false)}
-							/>
-							<button type="submit" class="btn">{primeSaved[a.id] ? t('subs.prime_saved') : t('subs.prime_save')}</button>
-						</span>
-						{#if primeErr[a.id]}<small class="bad" role="alert">{primeErr[a.id]}</small>{/if}
-						<small class:bad={r.prime.status === 'error'}>{primeLine(r)}</small>
-					</form>
-				{/if}
 			</div>
 		{/each}
 	</div>
@@ -244,15 +187,12 @@
 		gap: 12px;
 	}
 	.lbl,
-	.list,
-	.prime,
-	label {
+	.list {
 		display: grid;
 		gap: 3px;
 		min-width: 0;
 	}
-	.lbl b,
-	label b {
+	.lbl b {
 		font-size: 13px;
 		font-weight: 600;
 	}
@@ -289,25 +229,6 @@
 	.tag.gift {
 		background: var(--green-soft);
 		color: var(--green);
-	}
-	.row {
-		display: flex;
-		gap: 6px;
-	}
-	input {
-		flex: 1;
-		min-width: 0;
-		font: inherit;
-		font-size: 13px;
-		padding: 4px 8px;
-		border-radius: 6px;
-		border: 1px solid var(--border);
-		background: var(--surface-2);
-		color: var(--text);
-	}
-	input:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: 1px;
 	}
 	.btn {
 		display: inline-flex;

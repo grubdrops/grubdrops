@@ -82,7 +82,7 @@ type Deps struct {
 	PointsEvery   time.Duration
 	PointsRefresh func() (bool, time.Duration)
 
-	// Subs: subscriptions, followed-channel sync and Prime renewal. Nil
+	// Subs: subscriptions and the followed-channel sync. Nil
 	// serves 503.
 	Subs SubsService
 

@@ -36,21 +36,3 @@ type SubscriptionLister interface {
 type FollowLister interface {
 	FollowedChannels(ctx context.Context, s Session) ([]string, error)
 }
-
-// PrimeStatus is the account's Twitch Prime state toward one channel.
-type PrimeStatus struct {
-	HasPrime bool
-	// CanSubscribe is true when the monthly Prime credit is free and the
-	// channel accepts Prime subscriptions.
-	CanSubscribe bool
-	ChannelID    string // empty when the channel does not exist
-}
-
-// PrimeSubscriber is optional: read and spend the account's Twitch Prime
-// subscription credit. Twitch only.
-type PrimeSubscriber interface {
-	PrimeStatus(ctx context.Context, s Session, channel string) (PrimeStatus, error)
-	// SpendPrimeCredit subscribes to channel with the Prime credit and
-	// returns when the new subscription ends (zero when not reported).
-	SpendPrimeCredit(ctx context.Context, s Session, channel string) (time.Time, error)
-}

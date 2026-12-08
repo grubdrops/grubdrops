@@ -2,11 +2,14 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"regexp"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -73,6 +76,18 @@ func (f *ForceWatch) ForAccount(ctx context.Context, accountID string) ([]string
 		rows = []string{}
 	}
 	return rows, nil
+}
+
+// ForceVersion names one state of the list: it changes whenever a channel,
+// its rank or its accounts change. The panel sends back the version it
+// loaded, so a save made from an older list (one the follow sync changed
+// since) is refused instead of undoing that change.
+func ForceVersion(list []ForceChannel) string {
+	h := sha256.New()
+	for _, c := range list {
+		fmt.Fprintf(h, "%s/%s:%s\n", c.Platform, c.Channel, strings.Join(c.Accounts, ","))
+	}
+	return hex.EncodeToString(h.Sum(nil))[:16]
 }
 
 // ValidForceChannel reports whether name is a channel the list can hold on

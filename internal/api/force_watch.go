@@ -23,9 +23,15 @@ type forceChannelJSON struct {
 
 type forceWatchJSON struct {
 	Channels []forceChannelJSON `json:"channels"`
+	// Version names this state of the list; send it back on PUT.
+	Version string `json:"version"`
 }
 
 type forceWatchPut struct {
+	// Version is the list version the change was made on. When set and the
+	// list has changed since (the follow sync added or took back a
+	// channel), the save fails with 409 conflict. Empty skips the check.
+	Version  string `json:"version"`
 	Channels *[]struct {
 		Platform string   `json:"platform"`
 		Channel  string   `json:"channel"`
@@ -75,7 +81,7 @@ func (s *server) snapshots() []runner.Snapshot {
 // forceView builds the force-watch list with live state and watchers.
 func (s *server) forceView(list []store.ForceChannel) forceWatchJSON {
 	watch := forceWatchers(s.snapshots())
-	out := forceWatchJSON{Channels: make([]forceChannelJSON, 0, len(list))}
+	out := forceWatchJSON{Channels: make([]forceChannelJSON, 0, len(list)), Version: store.ForceVersion(list)}
 	for _, c := range list {
 		accts := c.Accounts
 		if accts == nil {
@@ -131,9 +137,16 @@ func (s *server) putForceWatch(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	s.d.ForceWatch.Edit.Lock()
-	before, _ := s.d.ForceWatch.List(ctx)
-	err := s.d.ForceWatch.Set(ctx, list)
-	if err == nil && s.d.Subs != nil && before != nil {
+	before, err := s.d.ForceWatch.List(ctx)
+	if err == nil && body.Version != "" && body.Version != store.ForceVersion(before) {
+		s.d.ForceWatch.Edit.Unlock()
+		writeErr(w, http.StatusConflict, "conflict")
+		return
+	}
+	if err == nil {
+		err = s.d.ForceWatch.Set(ctx, list)
+	}
+	if err == nil && s.d.Subs != nil {
 		s.d.Subs.ForceEdited(ctx, before, list)
 	}
 	s.d.ForceWatch.Edit.Unlock()

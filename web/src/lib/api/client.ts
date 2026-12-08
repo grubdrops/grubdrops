@@ -97,9 +97,12 @@ export interface Api {
 	markCollected(accountId: string, benefitId: string): Promise<Claim>;
 	removeClaim(accountId: string, benefitId: string): Promise<void>;
 	accounts(): Promise<Account[]>;
-	forceWatch(): Promise<{ channels: ForceChannel[] }>;
-	/** Replaces the whole list; its order is the rank. */
-	putForceWatch(channels: ForceChannelPut[]): Promise<{ channels: ForceChannel[] }>;
+	forceWatch(): Promise<{ channels: ForceChannel[]; version: string }>;
+	/**
+	 * Replaces the whole list; its order is the rank. version is the one the change was made on:
+	 * 409 conflict when the list changed since (the follow sync). Without it there is no check.
+	 */
+	putForceWatch(channels: ForceChannelPut[], version?: string): Promise<{ channels: ForceChannel[]; version: string }>;
 	addAccount(platform: Platform, name?: string): Promise<{ id: string }>;
 	renameAccount(id: string, name: string): Promise<void>;
 	setAccountOrder(ids: string[]): Promise<void>;
@@ -115,11 +118,9 @@ export interface Api {
 	points(): Promise<PointsResp>;
 	/** Reads every balance now; new ones arrive as a points event. 429 with retry_after_sec inside the cooldown. */
 	refreshPoints(): Promise<void>;
-	/** Every Twitch and Kick account's subscriptions, follow sync and Prime renewal. */
+	/** Every Twitch and Kick account's subscriptions and follow sync. */
 	subscriptions(refresh?: boolean): Promise<{ accounts: AccountSubs[] }>;
 	setSyncFollows(id: string, on: boolean): Promise<void>;
-	/** Channel the Prime credit renews; '' turns it off. 400 bad_channel for a bad name. */
-	setPrimeChannel(id: string, channel: string): Promise<void>;
 	/** Twitch reward codes still to redeem, newest first. */
 	rewardCodes(): Promise<{ codes: RewardCode[] }>;
 	/** Hides a code and stops its reminder. */
@@ -303,8 +304,11 @@ export function createClient(opts: ClientOpts): Api {
 		campaign: (platform, id) => get(`/api/campaigns/${enc(platform)}/${enc(id)}`),
 		accounts: () => get('/api/accounts'),
 		forceWatch: () => get('/api/force-watch'),
-		putForceWatch: (channels) =>
-			send('PUT', '/api/force-watch', { channels }) as Promise<{ channels: ForceChannel[] }>,
+		putForceWatch: (channels, version) =>
+			send('PUT', '/api/force-watch', version ? { version, channels } : { channels }) as Promise<{
+				channels: ForceChannel[];
+				version: string;
+			}>,
 		addAccount: (platform, name) => post('/api/accounts', name ? { platform, name } : { platform }),
 		markCollected: (accountId, benefitId) => post('/api/claims', { account_id: accountId, benefit_id: benefitId }),
 		removeClaim: (accountId, benefitId) =>
@@ -324,8 +328,6 @@ export function createClient(opts: ClientOpts): Api {
 		refreshPoints: () => post('/api/points/refresh'),
 		subscriptions: (refresh) => get(refresh ? '/api/subscriptions?refresh=1' : '/api/subscriptions'),
 		setSyncFollows: (id, on) => send('PUT', `/api/accounts/${enc(id)}/sync-follows`, { on }) as Promise<void>,
-		setPrimeChannel: (id, channel) =>
-			send('PUT', `/api/accounts/${enc(id)}/prime-channel`, { channel }) as Promise<void>,
 		rewardCodes: () => get('/api/reward-codes'),
 		setRewardCode: (id, state) => send('PUT', `/api/reward-codes/${id}`, { state }) as Promise<void>,
 		needsLink: () => get('/api/needs-link'),

@@ -506,9 +506,8 @@ func run(ctx context.Context) error {
 	pointsRefresher := ro.newPointsRefresher(pointsBalances)
 	bg.Go(func() { pointsRefresher.Run(ctx) })
 
-	// Subscriptions panel, followed-channel sync (every 6h) and the Prime
-	// renewal timer, armed at boot from the running Prime sub's end.
-	subsSvc := ro.newSubsService(settingsStore, notifier)
+	// Subscriptions panel and the followed-channel sync (every 6h).
+	subsSvc := ro.newSubsService(settingsStore)
 	bg.Go(func() { subsSvc.Run(ctx) })
 
 	// Twitch reward codes: read at start and every 3h per account, one at a

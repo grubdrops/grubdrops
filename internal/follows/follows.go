@@ -12,10 +12,17 @@ import (
 	"github.com/grubdrops/grubdrops/internal/store"
 )
 
+// MaxSynced caps the channels the sync keeps ticked for one account, so an
+// account that follows hundreds of channels does not fill the list (each
+// channel on it is looked up every few minutes).
+const MaxSynced = 30
+
 // Apply merges followed, the channels account acct follows on plat, into
-// list. valid rejects names the list cannot hold. It returns the new list,
-// the new sync state and whether the list changed.
-func Apply(list []store.ForceChannel, acct, plat string, followed []string, st store.FollowSyncState, valid func(string) bool) ([]store.ForceChannel, store.FollowSyncState, bool) {
+// list. valid rejects names the list cannot hold. At most max channels stay
+// synced for the account, in follow order; the rest are counted in the
+// state's Skipped. It returns the new list, the new sync state and whether
+// the list changed.
+func Apply(list []store.ForceChannel, acct, plat string, followed []string, st store.FollowSyncState, valid func(string) bool, max int) ([]store.ForceChannel, store.FollowSyncState, bool) {
 	isFollowed := map[string]bool{}
 	for _, f := range followed {
 		isFollowed[f] = true
@@ -61,14 +68,19 @@ func Apply(list []store.ForceChannel, acct, plat string, followed []string, st s
 		}
 	}
 
+	skipped := 0
 	for _, f := range followed {
 		if removed[f] || added[f] || !valid(f) {
 			continue
 		}
+		if i, ok := inList[f]; ok && slices.Contains(out[i].Accounts, acct) {
+			continue // the user ticked it already: theirs, not ours
+		}
+		if len(added) >= max {
+			skipped++
+			continue
+		}
 		if i, ok := inList[f]; ok {
-			if slices.Contains(out[i].Accounts, acct) {
-				continue // the user ticked it already: theirs, not ours
-			}
 			out[i].Accounts = append(out[i].Accounts, acct)
 			slices.Sort(out[i].Accounts)
 		} else {
@@ -79,7 +91,7 @@ func Apply(list []store.ForceChannel, acct, plat string, followed []string, st s
 		changed = true
 	}
 
-	next := store.FollowSyncState{Removed: keepRemoved, At: st.At, Error: st.Error}
+	next := store.FollowSyncState{Removed: keepRemoved, Skipped: skipped, At: st.At, Error: st.Error}
 	for _, c := range out {
 		if c.Platform == plat && added[c.Channel] {
 			next.Added = append(next.Added, c.Channel)

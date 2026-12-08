@@ -18,7 +18,7 @@ func ch(plat, name string, accts ...string) store.ForceChannel {
 
 func TestApplyAppendsFollowedAtTheBottom(t *testing.T) {
 	list := []store.ForceChannel{ch("twitch", "mine", "a"), ch("kick", "k1", "k")}
-	got, st, changed := Apply(list, "a", "twitch", []string{"mine", "new1", "new2"}, store.FollowSyncState{}, ok)
+	got, st, changed := Apply(list, "a", "twitch", []string{"mine", "new1", "new2"}, store.FollowSyncState{}, ok, MaxSynced)
 	if !changed {
 		t.Fatal("want changed")
 	}
@@ -34,7 +34,7 @@ func TestApplyAppendsFollowedAtTheBottom(t *testing.T) {
 
 func TestApplyTicksExistingChannel(t *testing.T) {
 	list := []store.ForceChannel{ch("twitch", "shared", "b")}
-	got, st, changed := Apply(list, "a", "twitch", []string{"shared"}, store.FollowSyncState{}, ok)
+	got, st, changed := Apply(list, "a", "twitch", []string{"shared"}, store.FollowSyncState{}, ok, MaxSynced)
 	if !changed || !reflect.DeepEqual(got, []store.ForceChannel{ch("twitch", "shared", "a", "b")}) {
 		t.Fatalf("got %+v changed=%v", got, changed)
 	}
@@ -52,7 +52,7 @@ func TestApplyTakesBackUnfollowedOnly(t *testing.T) {
 		ch("twitch", "other", "b"),
 	}
 	st := store.FollowSyncState{Added: []string{"gone", "shared", "kept"}}
-	got, next, changed := Apply(list, "a", "twitch", []string{"kept"}, st, ok)
+	got, next, changed := Apply(list, "a", "twitch", []string{"kept"}, st, ok, MaxSynced)
 	if !changed {
 		t.Fatal("want changed")
 	}
@@ -67,7 +67,7 @@ func TestApplyTakesBackUnfollowedOnly(t *testing.T) {
 
 func TestApplyRespectsUserRemoval(t *testing.T) {
 	st := store.FollowSyncState{Removed: []string{"nope", "unfollowed"}}
-	got, next, changed := Apply(nil, "a", "twitch", []string{"nope", "yes"}, st, ok)
+	got, next, changed := Apply(nil, "a", "twitch", []string{"nope", "yes"}, st, ok, MaxSynced)
 	if !changed || !reflect.DeepEqual(got, []store.ForceChannel{ch("twitch", "yes", "a")}) {
 		t.Fatalf("got %+v", got)
 	}
@@ -79,14 +79,14 @@ func TestApplyRespectsUserRemoval(t *testing.T) {
 
 func TestApplyNoChange(t *testing.T) {
 	list := []store.ForceChannel{ch("twitch", "x", "a")}
-	_, _, changed := Apply(list, "a", "twitch", []string{"x"}, store.FollowSyncState{Added: []string{"x"}}, ok)
+	_, _, changed := Apply(list, "a", "twitch", []string{"x"}, store.FollowSyncState{Added: []string{"x"}}, ok, MaxSynced)
 	if changed {
 		t.Fatal("want no change")
 	}
 }
 
 func TestApplySkipsInvalidNames(t *testing.T) {
-	got, _, changed := Apply(nil, "a", "twitch", []string{"bad name"}, store.FollowSyncState{}, func(s string) bool { return s != "bad name" })
+	got, _, changed := Apply(nil, "a", "twitch", []string{"bad name"}, store.FollowSyncState{}, func(s string) bool { return s != "bad name" }, MaxSynced)
 	if changed || len(got) != 0 {
 		t.Fatalf("got %+v", got)
 	}
@@ -101,5 +101,23 @@ func TestNoteRemoved(t *testing.T) {
 	}
 	if !reflect.DeepEqual(st.Added, []string{"y"}) || !reflect.DeepEqual(st.Removed, []string{"x", "z"}) {
 		t.Fatalf("state = %+v", st)
+	}
+}
+
+func TestApplyCapsSyncedChannels(t *testing.T) {
+	ok := func(string) bool { return true }
+	list := []store.ForceChannel{{Platform: "twitch", Channel: "hand", Accounts: []string{"a"}}}
+	// "hand" is ticked by hand: it never counts toward the cap.
+	got, st, changed := Apply(list, "a", "twitch", []string{"hand", "f1", "f2", "f3", "f4"}, store.FollowSyncState{}, ok, 2)
+	if !changed || len(got) != 3 || got[1].Channel != "f1" || got[2].Channel != "f2" {
+		t.Fatalf("list = %+v", got)
+	}
+	if len(st.Added) != 2 || st.Skipped != 2 {
+		t.Fatalf("state = %+v", st)
+	}
+	// Unfollowing f1 frees a slot for f3 on the next sync.
+	got, st, _ = Apply(got, "a", "twitch", []string{"hand", "f2", "f3", "f4"}, st, ok, 2)
+	if len(got) != 3 || got[1].Channel != "f2" || got[2].Channel != "f3" || st.Skipped != 1 {
+		t.Fatalf("after unfollow: list = %+v state = %+v", got, st)
 	}
 }

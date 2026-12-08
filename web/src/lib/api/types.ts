@@ -679,30 +679,12 @@ export interface Sub {
 export interface FollowSync {
 	on: boolean;
 	added: number;
+	/** Followed channels left out because the account reached max. */
+	skipped: number;
+	/** Most channels the sync keeps for one account. */
+	max: number;
 	at: string | null;
 	error: string;
-}
-
-export type PrimeStatus =
-	| 'off'
-	| 'waiting'
-	| 'retrying'
-	| 'unavailable'
-	| 'no_prime'
-	| 'no_channel'
-	| 'renewed'
-	| 'error'
-	| 'no_session'
-	| '';
-
-export interface PrimeRenewal {
-	channel: string;
-	status: PrimeStatus;
-	error: string;
-	next: string | null;
-	last_spend: string | null;
-	last_channel: string;
-	checked_at: string | null;
 }
 
 export interface AccountSubs {
@@ -712,5 +694,4 @@ export interface AccountSubs {
 	error: string;
 	fetched_at: string | null;
 	follow: FollowSync;
-	prime: PrimeRenewal | null;
 }

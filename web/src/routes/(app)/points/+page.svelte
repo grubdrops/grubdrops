@@ -94,6 +94,7 @@
 	let moved = $state<string | null>(null);
 	let arming = $state<string | null>(null);
 	let failed = $state(false);
+	let conflict = $state(false);
 	let modeErr = $state<Record<string, string>>({});
 
 	let flashTimer: ReturnType<typeof setTimeout> | undefined;
@@ -123,19 +124,26 @@
 		arming = null;
 		pending++;
 		const body = toPut(next, known);
-		const run = chain.then(() => api.putForceWatch(body));
+		conflict = false;
+		// The version is read when the save runs, so a queued save carries the one its predecessor got back.
+		const run = chain.then(() => api.putForceWatch(body, live.forceWatchVersion || undefined));
 		chain = run.catch(() => {});
 		try {
 			const r = await run;
+			live.forceWatchVersion = r.version;
 			if (pending === 1) {
 				live.forceWatch = r.channels;
 				failed = false;
 			}
-		} catch {
-			failed = true;
-			if (pending === 1) {
+		} catch (err) {
+			// 409: the follow sync changed the list after this page loaded it. Nothing was saved.
+			if ((err as { status?: number }).status === 409) conflict = true;
+			else failed = true;
+			if (pending === 1 || conflict) {
 				try {
-					live.forceWatch = (await api.forceWatch()).channels;
+					const fw = await api.forceWatch();
+					live.forceWatch = fw.channels;
+					live.forceWatchVersion = fw.version;
 				} catch {
 					/* the force_watch event refetches */
 				}
@@ -280,6 +288,7 @@
 
 	<h2 class="rh">{t('points.order')}</h2>
 	{#if failed}<p class="bad" role="alert">{t('force.save_failed')}</p>{/if}
+	{#if conflict}<p class="bad" role="alert">{t('force.save_conflict')}</p>{/if}
 	<ol use:reorder={dragOpts}>
 		{#each shown as c, i (chanKey(c))}
 			{@const k = chanKey(c)}
