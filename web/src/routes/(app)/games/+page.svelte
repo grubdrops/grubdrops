@@ -425,6 +425,7 @@
 							<span class="rk">{String(i + 1).padStart(2, '0')}</span>
 							{@render grip(g, i)}
 							<span class="rname">{g.name}</span>
+							{@render removeCtl(g, false)}
 						</div>
 					{:else}
 					<article class="game" class:moved={moved === g.id} class:dragging={drag?.id === g.id}>
@@ -437,17 +438,7 @@
 							<div class="status">
 								<h3 class="gname">{g.name}</h3>
 								<span class="state {g.state}">{stateText(g)}</span>
-								{#if confirming === g.id}
-									<span class="conf">
-										<span>{t('games.remove_confirm', { game: g.name })}</span>
-										<button type="button" class="danger" onclick={() => remove(g.id)}>{t('games.remove')}</button>
-										<button type="button" class="plain" onclick={() => (confirming = null)}>{t('games.cancel')}</button>
-									</span>
-								{:else}
-									<button type="button" class="rm" onclick={() => (confirming = g.id)}>
-										<Icon name="x" size={14} />{t('games.remove')}
-									</button>
-								{/if}
+								{@render removeCtl(g, true)}
 							</div>
 							{#if g.campaigns.length > 0}
 								<ul class="camps">
@@ -495,6 +486,21 @@
 </PageHead>
 
 <CampaignDrawer target={drawer} onclose={() => (drawer = null)} />
+
+	<!-- ask: show the "Remove {game}?" line; a list row already names the game. -->
+	{#snippet removeCtl(g: Game, ask: boolean)}
+		{#if confirming === g.id}
+			<span class="conf">
+				{#if ask}<span>{t('games.remove_confirm', { game: g.name })}</span>{/if}
+				<button type="button" class="danger" onclick={() => remove(g.id)}>{t('games.remove')}</button>
+				<button type="button" class="plain" onclick={() => (confirming = null)}>{t('games.cancel')}</button>
+			</span>
+		{:else}
+			<button type="button" class="rm" aria-label={t('accounts.games_remove', { game: g.name })} onclick={() => (confirming = g.id)}>
+				<Icon name="x" size={14} />{t('games.remove')}
+			</button>
+		{/if}
+	{/snippet}
 
 	{#snippet grip(g: Game, i: number)}
 		{#if ending}
@@ -794,7 +800,7 @@
 		margin-top: 4px;
 	}
 	.game.row {
-		grid-template-columns: 40px auto minmax(0, 1fr);
+		grid-template-columns: 40px auto minmax(0, 1fr) auto;
 		align-items: center;
 		height: 38px;
 		border-radius: 8px;
@@ -819,6 +825,11 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	.row .rm,
+	.row .conf {
+		margin-right: 10px;
+		flex-wrap: nowrap;
 	}
 	.game {
 		display: grid;

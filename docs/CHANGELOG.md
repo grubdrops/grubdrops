@@ -4,6 +4,10 @@ All notable changes to GrubDrops.
 
 ## [Unreleased]
 
+### Added
+
+- **Remove games from the Games List view (#113).** Each row has the same × Remove as Cards view, with the same Remove / Cancel confirm, so a long list no longer needs a switch to Cards to drop a game.
+
 ### Fixed
 
 - **Drops that can't finish before their campaign ends are skipped (#114).** The planner compares each drop's minutes left with the time left before the campaign ends, in both Priority order and Ending soonest. A drop that can't make it reads "Ends too soon" and mining moves on to the next drop or game. Earlier drops of the same campaign that still fit keep mining.
