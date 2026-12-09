@@ -7,6 +7,7 @@ All notable changes to GrubDrops.
 ### Added
 
 - **Remove games from the Games List view (#113).** Each row has the same × Remove as Cards view, with the same Remove / Cancel confirm, so a long list no longer needs a switch to Cards to drop a game.
+- **Sponsor button on GitHub.** The repo's Sponsor button links to [ko-fi.com/ttik3r](https://ko-fi.com/ttik3r), for anyone who wants to tip.
 
 ### Fixed
 
