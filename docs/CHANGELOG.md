@@ -21,6 +21,7 @@ All notable changes to GrubDrops.
 ### Changed
 
 - **Docker client moved to `github.com/moby/moby/client`.** The sidecar controller drops the retired `github.com/docker/docker` module, which has no fix for GHSA-6m9p-4h64-m6vh. An image pull now fails with the daemon's error instead of passing silently when the registry reports one mid-pull.
+- **Landing page deploys reliably.** The Pages workflow uploads the site in one job and deploys it in the next. Before, about one deploy in ten failed with "No artifacts named github-pages", and re-running it failed again on a duplicate artifact. A newer push now waits for a running deploy instead of cancelling it.
 
 ## [2.5.0] — 2026-12-06
 
