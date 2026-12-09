@@ -904,7 +904,8 @@
 		overflow: hidden;
 		isolation: isolate;
 		display: grid;
-		min-height: 112px;
+		align-self: start;
+		aspect-ratio: 3 / 4;
 	}
 	.artw::after {
 		content: '';
@@ -926,7 +927,7 @@
 		color: rgba(255, 255, 255, 0.9);
 	}
 	.artw :global(.art) {
-		min-height: 112px;
+		min-height: 0;
 	}
 	.body {
 		padding: 14px 18px;
