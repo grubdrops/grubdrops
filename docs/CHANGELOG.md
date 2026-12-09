@@ -15,6 +15,7 @@ All notable changes to GrubDrops.
 - **Home shows games from named lists (#115).** A game only on a named list now gets a card under Active games while an account mines it, waits for it or has it queued. Before, it showed only in Up next. `GET /api/games` lists these games under `listed`.
 - **Discover counts named lists (#115).** "Hide added" also hides games that are only on a named list, and such a game's card says which lists it is on.
 - **Account names fit in the Games Lists rail (#115).** On desktop the rail is wider and each account's list dropdown and "Skip games…" sit on their own line, so names no longer cut off and "Skip games…" no longer wraps.
+- **Link previews show the current project.** The image GitHub, Discord and social sites show for the repo and the landing page has the grubdrops/grubdrops address and today's stack (SvelteKit web UI), instead of the old repo address, HTMX, MIT and a competitor name. The landing page points `og:image` at a full URL, since link previews ignore relative ones.
 
 ## [2.5.0] — 2026-12-06
 
