@@ -904,8 +904,8 @@
 		overflow: hidden;
 		isolation: isolate;
 		display: grid;
-		align-self: start;
-		aspect-ratio: 3 / 4;
+		/* 3:4 at 116px wide; a taller card crops the sides rather than leaving a gap. */
+		min-height: 155px;
 	}
 	.artw::after {
 		content: '';
