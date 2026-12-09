@@ -7,15 +7,12 @@ package dockerctl
 import (
 	"context"
 	"fmt"
-	"io"
 	"os"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/filters"
-	"github.com/docker/docker/api/types/image"
-	"github.com/docker/docker/api/types/network"
-	"github.com/docker/docker/client"
-	"github.com/docker/go-connections/nat"
+	cerrdefs "github.com/containerd/errdefs"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/api/types/network"
+	"github.com/moby/moby/client"
 )
 
 // Labels stamped on every miner-created sidecar so the orphan sweep can find
@@ -84,11 +81,11 @@ type Client struct{ eng engine }
 // (DOCKER_HOST or /var/run/docker.sock). Returns an error if unreachable so
 // the caller can fall back to always-on sidecars.
 func New() (*Client, error) {
-	cli, err := client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())
+	cli, err := client.New(client.FromEnv, client.WithAPIVersionNegotiation())
 	if err != nil {
 		return nil, fmt.Errorf("docker client: %w", err)
 	}
-	if _, err := cli.Ping(context.Background()); err != nil {
+	if _, err := cli.Ping(context.Background(), client.PingOptions{}); err != nil {
 		return nil, fmt.Errorf("docker ping: %w", err)
 	}
 	return &Client{eng: &sdkEngine{cli: cli}}, nil
@@ -117,24 +114,26 @@ func (c *Client) SelfNetworks(ctx context.Context) ([]string, error) {
 type sdkEngine struct{ cli *client.Client }
 
 func (s *sdkEngine) start(ctx context.Context, name string) error {
-	return s.cli.ContainerStart(ctx, name, container.StartOptions{})
+	_, err := s.cli.ContainerStart(ctx, name, client.ContainerStartOptions{})
+	return err
 }
 func (s *sdkEngine) stop(ctx context.Context, name string) error {
 	t := 15 // seconds
-	return s.cli.ContainerStop(ctx, name, container.StopOptions{Timeout: &t})
+	_, err := s.cli.ContainerStop(ctx, name, client.ContainerStopOptions{Timeout: &t})
+	return err
 }
 func (s *sdkEngine) running(ctx context.Context, name string) (bool, error) {
-	info, err := s.cli.ContainerInspect(ctx, name)
+	res, err := s.cli.ContainerInspect(ctx, name, client.ContainerInspectOptions{})
 	if err != nil {
 		return false, err
 	}
-	return info.State != nil && info.State.Running, nil
+	return res.Container.State != nil && res.Container.State.Running, nil
 }
 
 func (s *sdkEngine) exists(ctx context.Context, name string) (bool, error) {
-	_, err := s.cli.ContainerInspect(ctx, name)
+	_, err := s.cli.ContainerInspect(ctx, name, client.ContainerInspectOptions{})
 	if err != nil {
-		if client.IsErrNotFound(err) {
+		if cerrdefs.IsNotFound(err) {
 			return false, nil
 		}
 		return false, err
@@ -143,32 +142,35 @@ func (s *sdkEngine) exists(ctx context.Context, name string) (bool, error) {
 }
 
 // ensureImage pulls ref only when it is not already present locally. ghcr is
-// public so we pass no auth. The pull reader MUST be drained to completion or
-// the pull does not finish.
+// public so we pass no auth. Wait drains the pull stream (the pull does not
+// finish otherwise) and returns any error the daemon reports in it.
 func (s *sdkEngine) ensureImage(ctx context.Context, ref string) error {
-	if _, _, err := s.cli.ImageInspectWithRaw(ctx, ref); err == nil {
+	if _, err := s.cli.ImageInspect(ctx, ref); err == nil {
 		return nil // already present
-	} else if !client.IsErrNotFound(err) {
+	} else if !cerrdefs.IsNotFound(err) {
 		return fmt.Errorf("image inspect %q: %w", ref, err)
 	}
-	rc, err := s.cli.ImagePull(ctx, ref, image.PullOptions{})
+	rc, err := s.cli.ImagePull(ctx, ref, client.ImagePullOptions{})
 	if err != nil {
 		return fmt.Errorf("image pull %q: %w", ref, err)
 	}
 	defer rc.Close()
-	if _, err := io.Copy(io.Discard, rc); err != nil {
-		return fmt.Errorf("image pull %q drain: %w", ref, err)
+	if err := rc.Wait(ctx); err != nil {
+		return fmt.Errorf("image pull %q: %w", ref, err)
 	}
 	return nil
 }
 
 func (s *sdkEngine) create(ctx context.Context, spec CreateSpec) error {
-	port := nat.Port(fmt.Sprintf("%d/tcp", spec.Port))
+	port, err := network.ParsePort(fmt.Sprintf("%d/tcp", spec.Port))
+	if err != nil {
+		return fmt.Errorf("container create %q: %w", spec.Name, err)
+	}
 	cfg := &container.Config{
 		Image:        spec.Image,
 		Labels:       spec.Labels,
 		Env:          spec.Env,
-		ExposedPorts: nat.PortSet{port: struct{}{}},
+		ExposedPorts: network.PortSet{port: struct{}{}},
 	}
 	// RestartPolicy intentionally empty ("no"): the miner owns the lifecycle
 	// (idle-stop reaper). unless-stopped would fight the reaper. No host port
@@ -182,27 +184,30 @@ func (s *sdkEngine) create(ctx context.Context, spec CreateSpec) error {
 		}
 		netCfg.EndpointsConfig = eps
 	}
-	if _, err := s.cli.ContainerCreate(ctx, cfg, hostCfg, netCfg, nil, spec.Name); err != nil {
+	if _, err := s.cli.ContainerCreate(ctx, client.ContainerCreateOptions{
+		Config: cfg, HostConfig: hostCfg, NetworkingConfig: netCfg, Name: spec.Name,
+	}); err != nil {
 		return fmt.Errorf("container create %q: %w", spec.Name, err)
 	}
 	return nil
 }
 
 func (s *sdkEngine) remove(ctx context.Context, name string) error {
-	return s.cli.ContainerRemove(ctx, name, container.RemoveOptions{Force: true})
+	_, err := s.cli.ContainerRemove(ctx, name, client.ContainerRemoveOptions{Force: true})
+	return err
 }
 
 func (s *sdkEngine) list(ctx context.Context, labelFilter map[string]string) ([]ContainerInfo, error) {
-	args := filters.NewArgs()
+	f := client.Filters{}
 	for k, v := range labelFilter {
-		args.Add("label", k+"="+v)
+		f.Add("label", k+"="+v)
 	}
-	cs, err := s.cli.ContainerList(ctx, container.ListOptions{All: true, Filters: args})
+	res, err := s.cli.ContainerList(ctx, client.ContainerListOptions{All: true, Filters: f})
 	if err != nil {
 		return nil, fmt.Errorf("container list: %w", err)
 	}
-	out := make([]ContainerInfo, 0, len(cs))
-	for _, c := range cs {
+	out := make([]ContainerInfo, 0, len(res.Items))
+	for _, c := range res.Items {
 		name := ""
 		if len(c.Names) > 0 {
 			// Docker prefixes container names with "/".
@@ -222,13 +227,14 @@ func (s *sdkEngine) selfNetworks(ctx context.Context) ([]string, error) {
 	if err != nil || self == "" {
 		return nil, nil
 	}
-	info, err := s.cli.ContainerInspect(ctx, self)
+	res, err := s.cli.ContainerInspect(ctx, self, client.ContainerInspectOptions{})
 	if err != nil {
-		if client.IsErrNotFound(err) {
+		if cerrdefs.IsNotFound(err) {
 			return nil, nil // miner not running as a docker container
 		}
 		return nil, fmt.Errorf("self inspect %q: %w", self, err)
 	}
+	info := res.Container
 	if info.NetworkSettings == nil {
 		return nil, nil
 	}

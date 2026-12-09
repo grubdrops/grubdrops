@@ -16,6 +16,11 @@ All notable changes to GrubDrops.
 - **Discover counts named lists (#115).** "Hide added" also hides games that are only on a named list, and such a game's card says which lists it is on.
 - **Account names fit in the Games Lists rail (#115).** On desktop the rail is wider and each account's list dropdown and "Skip games…" sit on their own line, so names no longer cut off and "Skip games…" no longer wraps.
 - **Link previews show the current project.** The image GitHub, Discord and social sites show for the repo and the landing page has the grubdrops/grubdrops address and today's stack (SvelteKit web UI), instead of the old repo address, HTMX, MIT and a competitor name. The landing page points `og:image` at a full URL, since link previews ignore relative ones.
+- **Security: SvelteKit 3.1.1.** The web UI builds with SvelteKit 3.1.1, which fixes four advisories in 3.1.0 (GHSA-3r8g-jcqq-3p5j, GHSA-6cf5-gc4q-fm3x, GHSA-m9j8-jcmv-hp69, GHSA-rqp5-r3wg-vg35).
+
+### Changed
+
+- **Docker client moved to `github.com/moby/moby/client`.** The sidecar controller drops the retired `github.com/docker/docker` module, which has no fix for GHSA-6m9p-4h64-m6vh. An image pull now fails with the daemon's error instead of passing silently when the registry reports one mid-pull.
 
 ## [2.5.0] — 2026-12-06
 
