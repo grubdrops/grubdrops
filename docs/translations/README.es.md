@@ -12,6 +12,7 @@
   <img alt="Twitch" src="https://img.shields.io/badge/Twitch-drops-9146FF?logo=twitch&logoColor=white">
   <img alt="Kick" src="https://img.shields.io/badge/Kick-drops-53FC18?logo=kick&logoColor=black">
   <img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-blue">
+  <a href="https://ko-fi.com/ttik3r"><img alt="Ko-fi" src="https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=kofi&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -25,11 +26,16 @@ Funciona como un solo contenedor de Docker con interfaz web y guarda todo en un
 
 ## Funciones
 
-- **Twitch y Kick, varias cuentas.** Cada cuenta mina en paralelo y todas aparecen en Inicio.
-- **Descubrir.** Muestra todas las campañas actuales de ambas plataformas. Añade un juego a tu lista con un clic.
-- **Tú decides la prioridad.** Ordena tus juegos en Juegos. Cada cuenta tiene su propia cola A continuación, que puedes reordenar, y un botón Minar siguiente.
-- **Reclamo automático.** Los drops se reclaman al completarse. Si un drop exige vincular la cuenta del editor, vincúlala y pulsa Comprobar ahora.
-- **Avisos e inicio de sesión.** Notificaciones por Discord y Telegram, inicio de sesión único OIDC opcional y un asistente de primer uso.
+- **Twitch y Kick, varias cuentas.** Todas las cuentas minan en paralelo y aparecen en Inicio.
+- **Descubrir.** Todas las campañas en curso y próximas de ambas plataformas. Añade un juego con un clic, u ocúltalo.
+- **Listas de juegos.** Ordena tus juegos por prioridad. Crea listas con nombre, elige qué lista mina cada cuenta y omite juegos por cuenta.
+- **A continuación.** Cada cuenta tiene su propia cola, que puedes reordenar, y Minar siguiente. Los drops que no pueden terminar antes de que acabe su campaña se saltan.
+- **Reclamo automático.** Los drops se reclaman al completarse, y una revisión diaria recoge los que quedaron sin reclamar. Un drop que exige vincular la cuenta del editor espera en Falta vincular hasta que la vinculas.
+- **Puntos del canal.** Cada cuenta mina en Solo drops, Drops + puntos o Solo puntos. Las cuentas de Twitch reclaman el cofre de bonificación, y la página Puntos muestra los saldos de Twitch y Kick.
+- **Extras de Twitch.** Seguir raids, mantener rachas de visualización, ver un segundo canal para puntos y recoger códigos de recompensa.
+- **Ventana de descanso.** Pausa todas las cuentas cada noche entre dos horas de tu zona horaria.
+- **Avisos e inicio de sesión.** Notificaciones por Discord y Telegram, un resumen diario, inicio de sesión único OIDC opcional y un asistente de primer uso.
+- **Recompensa diaria de Kick (experimental, desactivada por defecto).** Kick puede banear cuentas que lo automatizan, así que actívala bajo tu responsabilidad.
 
 ## Inicio rápido
 
@@ -56,10 +62,10 @@ docker compose up -d
 Abre http://localhost:8080 y crea el usuario administrador. Después, un
 asistente te guía para añadir una cuenta y elegir juegos.
 
-- En el primer arranque el minero crea `data/master.key` y lo reutiliza después. Cifra las sesiones guardadas, así que guárdalo junto a `miner.db`. Para tener la clave fuera de `./data`, pon en `GRUB_MASTER_KEY` la salida de `docker run --rm ghcr.io/grubdrops/grubdrops:latest keygen`; tiene prioridad sobre el archivo.
+- En el primer arranque el minero crea `data/master.key`. Cifra las sesiones guardadas, así que guárdalo junto a `miner.db`.
 - El contenedor se ejecuta con el UID 65532, así que ese usuario debe poder escribir en `./data`.
 - `GRUB_SECURE_COOKIES` debe coincidir con cómo accedes a la interfaz: `0` para HTTP, `1` para HTTPS. Si no coincide, aparece "Invalid CSRF token".
-- El socket de Docker solo hace falta para Kick. El minero lo usa para arrancar un sidecar de Chrome por cada cuenta de Kick. Quita el montaje si solo minas Twitch.
+- El socket de Docker solo hace falta para Kick, para arrancar un sidecar de Chrome por cada cuenta de Kick. Quita el montaje si solo minas Twitch.
 
 Hay imágenes para `amd64` y `arm64`. En arm64 cada sidecar de Kick necesita unos 4 GB de RAM.
 
@@ -67,90 +73,16 @@ Hay imágenes para `amd64` y `arm64`. En arm64 cada sidecar de Kick necesita uno
 
 Abre **Ajustes > Cuentas**, o usa el asistente de primer uso.
 
-**Twitch, inicio de sesión Android (recomendado).** Inicia sesión en Twitch en la
-pestaña que abre GrubDrops. Llegarás a una URL como `https://www.twitch.tv/#access_token=XXX&scope=&token_type=bearer`.
-Copia la URL completa y pégala en GrubDrops. Descubrir necesita un inicio de sesión Android para listar campañas de Twitch.
-
-**Twitch, código de TV.** Abre el enlace que aparece e introduce el código.
-
-**Kick.** Exporta las cookies de kick.com en formato Netscape con
-[Get cookies.txt LOCALLY](https://chromewebstore.google.com/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc)
-(Chrome, Edge, Brave) o
-[cookies.txt](https://addons.mozilla.org/en-US/firefox/addon/cookies-txt/)
-(Firefox), y sube o pega el archivo. Cuando la sesión caduque, vuelve a exportarlo
-y pegarlo.
+- **Twitch, inicio de sesión Android (recomendado).** Inicia sesión en Twitch en la pestaña que abre GrubDrops. Llegarás a una URL como `https://www.twitch.tv/#access_token=XXX&scope=&token_type=bearer`. Pega la URL completa en GrubDrops. Descubrir necesita un inicio de sesión Android para listar campañas de Twitch.
+- **Twitch, código de TV.** Abre el enlace que aparece e introduce el código.
+- **Kick.** Exporta las cookies de kick.com en formato Netscape con [Get cookies.txt LOCALLY](https://chromewebstore.google.com/detail/get-cookiestxt-locally/cclelndahbckbenkjhflpdbgdldlbecc) (Chrome, Edge, Brave) o [cookies.txt](https://addons.mozilla.org/en-US/firefox/addon/cookies-txt/) (Firefox), y sube o pega el archivo. Vuelve a exportarlo cuando la sesión caduque.
 
 ## Configuración
 
-Ninguna variable es obligatoria. Todas las variables están en
-[`deploy/docker-compose.yml`](../../deploy/docker-compose.yml).
-
-| Variable | Por defecto | Uso |
-|-----|---------|---------|
-| `GRUB_MASTER_KEY` | `master.key` junto a la base de datos | Clave age que cifra las sesiones guardadas; se genera en el primer arranque si no está definida |
-| `GRUB_HTTP_ADDR` | `0.0.0.0:8080` | Dirección de escucha |
-| `GRUB_DB_PATH` | `/data/miner.db` | Archivo SQLite |
-| `GRUB_SECURE_COOKIES` | `0` | `1` si se sirve por HTTPS |
-| `GRUB_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
-| `GRUB_DISCORD_WEBHOOK` | ninguno | Webhook de Discord, si no hay uno guardado en Ajustes |
-| `GRUB_TELEGRAM_BOT_TOKEN` | ninguno | Token del bot de Telegram, si no hay uno guardado en Ajustes |
-| `GRUB_TELEGRAM_CHAT_ID` | ninguno | ID del chat de Telegram, si no hay uno guardado en Ajustes |
-| `GRUB_UPDATE_CHECK` | activado | `0` desactiva la comprobación de versiones en GitHub |
-| `GRUB_KICK_SIDECAR_IMAGE` | `ghcr.io/grubdrops/grubdrops-browser:latest` | Imagen del sidecar de Kick |
-| `GRUB_KICK_SIDECAR_NETWORK` | detección automática | Red de Docker para los sidecars de Kick |
-
-### Inicio de sesión único (OIDC)
-
-SSO se activa cuando defines las cuatro primeras variables. El inicio de sesión
-con contraseña sigue funcionando salvo que lo desactives (ver [Solo SSO](#solo-sso)).
-
-| Variable | Obligatoria | Uso |
-|-----|----------|---------|
-| `GRUB_OIDC_ISSUER` | sí | URL del emisor |
-| `GRUB_OIDC_CLIENT_ID` | sí | ID de cliente |
-| `GRUB_OIDC_CLIENT_SECRET` | sí | Secreto de cliente |
-| `GRUB_OIDC_REDIRECT_URL` | sí | `https://<host>/auth/oidc/callback` |
-| `GRUB_OIDC_PROVIDER_NAME` | no | Texto del botón, por defecto `SSO` |
-| `GRUB_OIDC_ALLOWED_EMAILS` | no | Lista de correos permitidos, separados por comas |
-| `GRUB_OIDC_ALLOWED_GROUPS` | no | Grupos exigidos en el claim `groups` |
-
-> [!WARNING]
-> Sin lista de permitidos, cualquiera que tu proveedor de identidad autentique se convierte en administrador.
-
-#### Solo SSO
-
-La contraseña de administrador sigue funcionando junto a SSO. Para que SSO sea
-la única forma de entrar, desactiva **Inicio de sesión con contraseña** en
-Ajustes, Autenticación. El interruptor solo aparece con SSO configurado.
-Ajustes, Autenticación, Configurar te guía en la configuración. El inicio de sesión con contraseña vuelve solo siempre que SSO no
-esté configurado, también cuando el proveedor de identidad no responde al
-arrancar.
-
-Si SSO está configurado pero no puedes entrar con él, vuelve a activar la
-contraseña desde el host de Docker. Sirve cualquiera de estas dos formas.
-
-Borra la fila del ajuste en `miner.db` (clave `settings:password_login_disabled`):
-
-```bash
-docker compose stop miner
-sudo sqlite3 data/miner.db "DELETE FROM kv WHERE key = 'settings:password_login_disabled';"
-docker compose start miner
-```
-
-O arranca el miner con `GRUB_AUTH_BYPASS_LOCAL=1` y llama a la API de ajustes
-desde el host. Usa el puerto publicado, no un proxy inverso: las peticiones con
-`X-Forwarded-For` no pasan. La API pide la cookie CSRF y la cabecera
-`X-CSRF-Token` correspondiente:
-
-```bash
-TOKEN=$(curl -s -c grub.cookies http://localhost:8080/api/session \
-  | sed -n 's/.*"csrf_token":"\([^"]*\)".*/\1/p')
-curl -s -b grub.cookies -X PUT http://localhost:8080/api/settings \
-  -H "X-CSRF-Token: $TOKEN" -H "Content-Type: application/json" \
-  -d '{"password_login_disabled":false}'
-```
-
-Después quita `GRUB_AUTH_BYPASS_LOCAL`.
+Ninguna variable es obligatoria. [Configuración](configuration.es.md) lista
+todas las variables, cómo guardar la clave maestra fuera de `./data` y el
+inicio de sesión único (OIDC), incluido Solo SSO y cómo volver a entrar si SSO
+falla.
 
 ## Cómo funciona
 
@@ -161,10 +93,20 @@ Después quita `GRUB_AUTH_BYPASS_LOCAL`.
 ## Capturas
 
 <p align="center">
-  <img src="../screenshots/discover.png" width="32%" alt="Descubrir: campañas actuales de Twitch y Kick agrupadas por juego">
-  <img src="../screenshots/games.png" width="32%" alt="Juegos: juegos elegidos en orden de prioridad">
-  <img src="../screenshots/rewards.png" width="32%" alt="Inventario: drops en curso, A continuación e historial de reclamos">
+  <img src="../screenshots/discover.png" width="49%" alt="Descubrir: campañas en curso de Twitch y Kick agrupadas por juego, con Añadir y Ocultar">
+  <img src="../screenshots/games.png" width="49%" alt="Juegos: juegos en orden de prioridad, con las listas con nombre y los juegos omitidos por cuenta">
 </p>
+<p align="center">
+  <img src="../screenshots/rewards.png" width="49%" alt="Inventario: drops en curso por cuenta y la cola A continuación">
+  <img src="../screenshots/points.png" width="49%" alt="Puntos: modo de puntos de cada cuenta, canales de Visionado por puntos y saldos">
+</p>
+
+## Apoyo
+
+Los errores y las ideas van a los [issues de GitHub](https://github.com/grubdrops/grubdrops/issues).
+Si GrubDrops te ahorra tiempo y quieres dar las gracias, puedes dejar una
+propina en [Ko-fi](https://ko-fi.com/ttik3r). Es opcional, y GrubDrops sigue
+siendo gratis.
 
 ## Desarrollo
 

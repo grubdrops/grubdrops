@@ -23,6 +23,7 @@ All notable changes to GrubDrops.
 - **Docker client moved to `github.com/moby/moby/client`.** The sidecar controller drops the retired `github.com/docker/docker` module, which has no fix for GHSA-6m9p-4h64-m6vh. An image pull now fails with the daemon's error instead of passing silently when the registry reports one mid-pull.
 - **Landing page deploys reliably.** The Pages workflow uploads the site in one job and deploys it in the next. Before, about one deploy in ten failed with "No artifacts named github-pages", and re-running it failed again on a duplicate artifact. A newer push now waits for a running deploy instead of cancelling it.
 - **Games cards show up to 5 campaigns.** A game with more lists the first 5 and a "+N more" toggle for the rest, so a game like Rust with a dozen campaigns no longer stretches its card and box art.
+- **New README.** Shorter, with the features up to date (named lists, Hide on Discover, points modes, Twitch extras), new screenshots including the Points page, and a Support section with Ko-fi. Every variable, the master key and the SSO setup moved to [docs/configuration.md](configuration.md). The Spanish and Chinese READMEs match, each with its own configuration page.
 
 ## [2.5.0] — 2026-12-06
 
