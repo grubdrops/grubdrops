@@ -288,6 +288,8 @@
   "games.remove_confirm": "¿Quitar {game}?",
   "games.cancel": "Cancelar",
   "games.nothing_live": "Nada en directo. Último escaneo {rel}.",
+  "games.camps_more": "+{n} más",
+  "games.camps_less": "Mostrar menos",
   "games.drops.one": "{n} drop · termina {date}",
   "games.drops.other": "{n} drops · termina {date}",
   "games.drops_open.one": "{n} drop",

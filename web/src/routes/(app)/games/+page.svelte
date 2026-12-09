@@ -27,6 +27,9 @@
 	const live = getLive();
 
 	let drawer = $state<CampaignTarget | null>(null);
+	// A card lists this many campaigns; the rest sit behind "+N more" so the art doesn't stretch.
+	const CAMP_CAP = 5;
+	let campsOpen = $state<Record<string, boolean>>({});
 
 	let now = $state(Date.now());
 	$effect(() => {
@@ -441,8 +444,10 @@
 								{@render removeCtl(g, true)}
 							</div>
 							{#if g.campaigns.length > 0}
+								{@const extra = g.campaigns.length - CAMP_CAP}
+								{@const open = campsOpen[g.id] === true}
 								<ul class="camps">
-									{#each g.campaigns as c (`${c.platform}/${c.id}`)}
+									{#each open || extra <= 0 ? g.campaigns : g.campaigns.slice(0, CAMP_CAP) as c (`${c.platform}/${c.id}`)}
 										<li>
 											<button
 												type="button"
@@ -457,6 +462,13 @@
 											</button>
 										</li>
 									{/each}
+									{#if extra > 0}
+										<li>
+											<button type="button" class="more" aria-expanded={open} onclick={() => (campsOpen[g.id] = !open)}>
+												{open ? t('games.camps_less') : t('games.camps_more', { n: extra })}
+											</button>
+										</li>
+									{/if}
 								</ul>
 							{:else}
 								<p class="muted">{t('games.nothing_live', { rel: relTime(lastScan, now) })}{#if nextText} · {nextText}{/if}</p>
@@ -1073,6 +1085,26 @@
 		color: var(--t3);
 		font: 12px var(--mono);
 		white-space: nowrap;
+	}
+	.more {
+		justify-self: start;
+		margin: -2px -6px;
+		padding: 2px 6px;
+		border: 0;
+		border-radius: 6px;
+		background: none;
+		color: var(--t2);
+		font: inherit;
+		font-size: 12px;
+		cursor: pointer;
+	}
+	.more:hover {
+		color: var(--text);
+		background: var(--surface-2);
+	}
+	.more:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 0;
 	}
 	.links {
 		margin: 10px 0 0;

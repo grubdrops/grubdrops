@@ -288,6 +288,8 @@
   "games.remove_confirm": "移除 {game}？",
   "games.cancel": "取消",
   "games.nothing_live": "暂无活动。上次扫描 {rel}。",
+  "games.camps_more": "另有 {n} 个",
+  "games.camps_less": "收起",
   "games.drops.one": "{n} 个掉落 · 截止 {date}",
   "games.drops.other": "{n} 个掉落 · 截止 {date}",
   "games.drops_open.one": "{n} 个掉落",

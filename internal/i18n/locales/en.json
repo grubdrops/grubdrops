@@ -288,6 +288,8 @@
   "games.remove_confirm": "Remove {game}?",
   "games.cancel": "Cancel",
   "games.nothing_live": "Nothing live. Last scan {rel}.",
+  "games.camps_more": "+{n} more",
+  "games.camps_less": "Show less",
   "games.drops.one": "{n} drop · ends {date}",
   "games.drops.other": "{n} drops · ends {date}",
   "games.drops_open.one": "{n} drop",
