@@ -24,6 +24,7 @@ All notable changes to GrubDrops.
 - **Landing page deploys reliably.** The Pages workflow uploads the site in one job and deploys it in the next. Before, about one deploy in ten failed with "No artifacts named github-pages", and re-running it failed again on a duplicate artifact. A newer push now waits for a running deploy instead of cancelling it.
 - **Games cards show up to 5 campaigns.** A game with more lists the first 5 and a "+N more" toggle for the rest, so a game like Rust with a dozen campaigns no longer grows a tall card that crops its box art. A card with one or no campaign shows the whole 3:4 box art.
 - **New README.** Shorter, with the features up to date (named lists, Hide on Discover, points modes, Twitch extras), new screenshots including the Points page, and a Support section with Ko-fi. Every variable, the master key and the SSO setup moved to [docs/configuration.md](configuration.md). The Spanish and Chinese READMEs match, each with its own configuration page.
+- **README screenshots redone.** Dark theme, one screen per page (1440×900), and real Twitch and Kick campaigns, rewards and streamers instead of made-up ones.
 
 ## [2.5.0] — 2026-12-06
 

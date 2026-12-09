@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="../screenshots/home.png" width="900" alt="Inicio de GrubDrops: qué mina cada cuenta, la cola A continuación de cada cuenta y los drops reclamados">
+  <img src="../screenshots/home.png" width="900" alt="Inicio de GrubDrops: qué mina cada cuenta y la cola A continuación de cada cuenta">
 </p>
 
 GrubDrops mira streams de Twitch y Kick de los juegos que eliges, acumula el

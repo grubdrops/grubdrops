@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="../screenshots/home.png" width="900" alt="GrubDrops 首页：每个账号正在挖的内容、每个账号的接下来队列和已领取的掉宝">
+  <img src="../screenshots/home.png" width="900" alt="GrubDrops 首页：每个账号正在挖的内容和每个账号的接下来队列">
 </p>
 
 GrubDrops 会为你选择的游戏观看 Twitch 和 Kick 直播，累积观看时长并领取掉宝，

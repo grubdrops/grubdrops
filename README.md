@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/home.png" width="900" alt="GrubDrops Home: what each account is mining, the per-account Up next queue and recent claims">
+  <img src="docs/screenshots/home.png" width="900" alt="GrubDrops Home: what each account is mining and the per-account Up next queue">
 </p>
 
 GrubDrops watches Twitch and Kick streams for the games you pick, earns the
