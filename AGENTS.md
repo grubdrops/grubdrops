@@ -5,6 +5,11 @@ Twitch + Kick drops miner: a single Go daemon serving a JSON + SSE API and an
 embedded SvelteKit SPA, a SQLite store, and on-demand Chrome sidecars for Kick
 playback.
 
+## Git worktrees
+
+Create linked worktrees under `.worktrees/` in the main GrubDrops checkout.
+Keep `~/Projects/` for primary project checkouts.
+
 ## Build, test, format
 
 ```bash
