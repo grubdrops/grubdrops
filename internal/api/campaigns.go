@@ -157,6 +157,14 @@ func (s *server) getCampaign(w http.ResponseWriter, r *http.Request) {
 		}
 		c.ClaimedAt = rfc3339(e.ClaimedAt)
 	}
+	// Shortest drop first; a daily chest group keeps its day order.
+	sort.SliceStable(out.Drops, func(i, j int) bool {
+		a, b := out.Drops[i], out.Drops[j]
+		if a.Day > 0 && b.Day > 0 {
+			return a.Day < b.Day
+		}
+		return fewerMinutes(a.RequiredMinutes, b.RequiredMinutes)
+	})
 
 	// Accounts no longer in the store are dropped. Images go through the same
 	// rewrite as Discover, so Kick art loads via the proxy.

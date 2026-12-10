@@ -318,15 +318,7 @@ func (r *Runner) tick(ctx context.Context) error {
 			return nil
 		}
 		if noAdvance >= freezeThreshold {
-			slog.Info("runner benefit frozen (minutes not advancing); rotating channel", "kind", "state",
-				"account", r.cfg.AccountID, "benefit", benefit.ID, "benefit_name", benefit.Name,
-				"channel", handle.Channel, "stalled_min", p.MinutesWatched, "flat_polls", noAdvance)
-			r.stopWatch(ctx)
-			r.mu.Lock()
-			r.stalled[handle.Channel] = time.Now().Add(stalledChannelCooldown)
-			r.noAdvance = 0
-			r.mu.Unlock()
-			r.setState(ctx, StateStarting)
+			r.rotateFrozen(ctx, handle.Channel, benefit, p.MinutesWatched, noAdvance)
 			return nil
 		}
 	}
@@ -353,6 +345,15 @@ func (r *Runner) tick(ctx context.Context) error {
 				"channel", handle.Channel, "last_progress_min", prev)
 			r.skipCurrent(ctx, benefit.ID)
 			return nil
+		case prev == 0 && r.cfg.Platform == "kick":
+			// Kick lists a reward in /drops/progress only once it has watch
+			// time, and keeps claimed ones there flagged claimed. A missing
+			// reward has 0 minutes, so it is a flat poll: skipping it would
+			// stop the watch that has to credit it, for good (#117).
+			if n >= freezeThreshold {
+				r.rotateFrozen(ctx, handle.Channel, benefit, 0, n)
+				return nil
+			}
 		case n >= neverEnrolledThreshold && prev == 0:
 			slog.Warn("runner benefit never appeared in inventory (claimed or ghost); skipping", "kind", "state",
 				"account", r.cfg.AccountID, "benefit", benefit.ID, "benefit_name", benefit.Name,
@@ -479,6 +480,20 @@ func (r *Runner) unstalledLocked(streams []platform.Stream, now time.Time) []pla
 		out = append(out, s)
 	}
 	return out
+}
+
+// rotateFrozen leaves a channel whose watch credits no minutes: the channel
+// cools down and the same target starts on another one.
+func (r *Runner) rotateFrozen(ctx context.Context, channel string, benefit platform.DropBenefit, minutes, polls int) {
+	slog.Info("runner benefit frozen (minutes not advancing); rotating channel", "kind", "state",
+		"account", r.cfg.AccountID, "benefit", benefit.ID, "benefit_name", benefit.Name,
+		"channel", channel, "stalled_min", minutes, "flat_polls", polls)
+	r.stopWatch(ctx)
+	r.mu.Lock()
+	r.stalled[channel] = time.Now().Add(stalledChannelCooldown)
+	r.noAdvance = 0
+	r.mu.Unlock()
+	r.setState(ctx, StateStarting)
 }
 
 // skipCurrent gives up on the benefit: remembers and persists the skip, stops

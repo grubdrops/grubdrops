@@ -285,7 +285,17 @@ func discoverCampaign(c platform.Campaign, twitchArt map[string]string) discover
 		seen[rw] = true
 		cj.Rewards = append(cj.Rewards, rw)
 	}
+	sort.SliceStable(cj.Rewards, func(i, j int) bool { return fewerMinutes(cj.Rewards[i].Minutes, cj.Rewards[j].Minutes) })
 	return cj
+}
+
+// fewerMinutes orders drops by required watch minutes, shortest first. Drops
+// with no watch time go last.
+func fewerMinutes(a, b int) bool {
+	if (a <= 0) != (b <= 0) {
+		return b <= 0
+	}
+	return a < b
 }
 
 // rewardImage is the URL the SPA loads: Kick goes through the /api/img/kick

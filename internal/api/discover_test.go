@@ -195,6 +195,27 @@ func TestDiscover_KickRewardsProxiedAndLinkSafe(t *testing.T) {
 	assert.False(t, got.Campaigns[1].NeedsLink)
 }
 
+// Issue #118: rewards list shortest watch time first, untimed ones last,
+// whatever order the platform sends them in.
+func TestDiscover_RewardsShortestFirst(t *testing.T) {
+	svc := discover.New(discover.Source{Platform: "twitch", Timeout: time.Second, Fetch: fixed([]platform.Campaign{
+		{ID: "c1", Platform: "twitch", Game: "Marathon", Benefits: []platform.DropBenefit{
+			{Name: "A", RequiredMinutes: 180}, {Name: "Free", RequiredMinutes: 0}, {Name: "B", RequiredMinutes: 30},
+			{Name: "C", RequiredMinutes: 60}, {Name: "D", RequiredMinutes: 120},
+		}},
+	}, nil)})
+	e := newDiscoverEnv(t, svc)
+	_, b := e.do("GET", "/api/discover", "", nil)
+	var got discoverJSON
+	require.NoError(t, json.Unmarshal(b, &got))
+	require.Len(t, got.Campaigns, 1)
+	var names []string
+	for _, r := range got.Campaigns[0].Rewards {
+		names = append(names, r.Name)
+	}
+	assert.Equal(t, []string{"B", "C", "D", "A", "Free"}, names)
+}
+
 func TestDiscover_RefreshBypassesCacheAfterMinRefresh(t *testing.T) {
 	var n atomic.Int32
 	now := time.Unix(1000, 0)

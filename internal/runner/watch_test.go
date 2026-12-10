@@ -187,7 +187,7 @@ func TestWatch_VanishSkipsBenefit(t *testing.T) {
 func TestWatch_NeverEnrolledSkipsAfterSix(t *testing.T) {
 	f := platformtest.NewFake()
 	sk := &fakeSkips{}
-	r := watching(t, f, func(c *Config) { c.Skips = sk })
+	r := watching(t, f, func(c *Config) { c.Skips = sk; c.Platform = "twitch" })
 	steps(t, r, 5)
 	if r.State() != StateWatching || len(sk.recorded) != 0 {
 		t.Fatalf("early: %s %v", r.State(), sk.recorded)
@@ -195,6 +195,26 @@ func TestWatch_NeverEnrolledSkipsAfterSix(t *testing.T) {
 	steps(t, r, 1)
 	if r.State() != StatePicking || len(sk.recorded) != 1 {
 		t.Fatalf("state=%s rec=%v", r.State(), sk.recorded)
+	}
+}
+
+// #117: Kick lists a reward in /drops/progress only once it has watch time,
+// so a missing reward is a flat poll: the channel rotates like a frozen watch
+// and the drop is never skipped.
+func TestWatch_KickMissingRewardRotatesNotSkips(t *testing.T) {
+	f := platformtest.NewFake()
+	sk := &fakeSkips{}
+	r := watching(t, f, func(c *Config) { c.Skips = sk; c.Platform = "kick" })
+	steps(t, r, 4)
+	if r.State() != StateWatching {
+		t.Fatalf("rotated early: %s", r.State())
+	}
+	steps(t, r, 1)
+	if r.State() != StateStarting || !hasCall(f, "Stop:a") {
+		t.Fatalf("state=%s calls=%v", r.State(), f.Calls)
+	}
+	if len(sk.recorded) != 0 || r.skipped["d1"] || r.Snapshot().Current == nil {
+		t.Fatalf("drop skipped: rec=%v", sk.recorded)
 	}
 }
 
