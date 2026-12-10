@@ -5,6 +5,15 @@ Twitch + Kick drops miner: a single Go daemon serving a JSON + SSE API and an
 embedded SvelteKit SPA, a SQLite store, and on-demand Chrome sidecars for Kick
 playback.
 
+## GitHub as imgoldilocks[bot]
+
+Act on GitHub for this repo as imgoldilocks[bot], never as Jandro:
+
+- Comments, issues, PRs, releases: prefix `gh` with the bot token,
+  `GH_TOKEN=$(python3 -I ~/.dotfiles/dot_local/bin/executable_gh-bot-token grubdrops) gh issue comment …`.
+- Commits: commit locally, then push with `~/.local/bin/gh-signed-push <branch>`,
+  which re-creates them through the API so GitHub signs them as the bot.
+
 ## Build, test, format
 
 ```bash
