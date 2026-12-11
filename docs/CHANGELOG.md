@@ -4,6 +4,8 @@ All notable changes to GrubDrops.
 
 ## [Unreleased]
 
+## [2.5.1] — 2026-12-11
+
 ### Added
 
 - **Remove games from the Games List view (#113).** Each row has the same × Remove as Cards view, with the same Remove / Cancel confirm, so a long list no longer needs a switch to Cards to drop a game.
