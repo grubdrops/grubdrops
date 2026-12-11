@@ -23,33 +23,35 @@ function row(runner: Runner, target: Target, current: boolean, reason?: Blocked[
 }
 
 /**
- * Every started drop per account: the current drop, then queued and blocked
- * drops with minutes but not yet complete. One row per account and drop.
- * Current drops come first, then the rest furthest along first.
+ * Every started drop per account: the current drop, then queued drops in Up
+ * next order, then blocked drops with minutes but not yet complete. One row
+ * per account and drop. Accounts keep their order, mining ones first, so a
+ * percent change never reorders the list.
  */
 export function progressRows(r: Runner[]): ProgressRow[] {
-	const out: ProgressRow[] = [];
-	const seen = new Set<string>();
-	const add = (x: ProgressRow) => {
-		const k = `${x.runner.account_id}:${x.target.benefit_id}`;
-		if (seen.has(k)) return;
-		seen.add(k);
-		out.push(x);
-	};
+	const mining: ProgressRow[] = [];
+	const rest: ProgressRow[] = [];
 	const started = (t: Target) => t.minutes > 0 && t.required_minutes > 0 && t.minutes < t.required_minutes;
 	for (const runner of r) {
 		if (runner.state === 'needs_login') continue;
+		const out = runner.current ? mining : rest;
+		const seen = new Set<string>();
+		const add = (x: ProgressRow) => {
+			if (seen.has(x.target.benefit_id)) return;
+			seen.add(x.target.benefit_id);
+			out.push(x);
+		};
 		if (runner.current) add(row(runner, runner.current, true));
 		for (const t of runner.up_next ?? []) if (started(t)) add(row(runner, t, false));
 		for (const b of runner.blocked ?? []) if (started(b.target)) add(row(runner, b.target, false, b.reason));
 	}
-	return out.sort((a, b) => Number(b.current) - Number(a.current) || b.pct - a.pct);
+	return mining.concat(rest);
 }
 
 export type ProgressGroup = { runner: Runner; current: ProgressRow | null; rows: ProgressRow[] };
 
 /**
- * progressRows split per account, accounts in the order of their first row.
+ * progressRows split per account, in the order progressRows lists them.
  * rows starts with the current drop when there is one.
  */
 export function progressGroups(list: ProgressRow[]): ProgressGroup[] {

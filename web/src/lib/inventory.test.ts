@@ -45,12 +45,24 @@ describe('progressRows', () => {
 		expect(ids(rows)).toEqual(['a:cur', 'a:q1', 'a:q2']);
 		expect(rows.map((x) => x.current)).toEqual([true, false, false]);
 	});
-	it('puts current drops first, then by percent', () => {
+	it('puts mining accounts first, each in its own queue order', () => {
 		const rows = progressRows([
+			runner('idle', { up_next: [tgt('i-q', 50)] }),
 			runner('a', { current: tgt('a-cur', 3), up_next: [tgt('a-q', 50)] }),
 			runner('b', { current: tgt('b-cur', 30), up_next: [tgt('b-q', 20)] })
 		]);
-		expect(ids(rows)).toEqual(['b:b-cur', 'a:a-cur', 'a:a-q', 'b:b-q']);
+		expect(ids(rows)).toEqual(['a:a-cur', 'a:a-q', 'b:b-cur', 'b:b-q', 'idle:i-q']);
+	});
+	// #119: a drop further along in another game must not jump the queue.
+	it('keeps Up next order and blocked drops last, not percent order', () => {
+		const rows = progressRows([
+			runner('a', {
+				current: tgt('rivals-1', 20, 30),
+				up_next: [tgt('rivals-2', 10, 60), tgt('sot-1', 28, 30), tgt('rivals-3', 10, 120)],
+				blocked: [{ target: tgt('sot-2', 28, 60), reason: 'precondition' }]
+			})
+		]);
+		expect(ids(rows)).toEqual(['a:rivals-1', 'a:rivals-2', 'a:sot-1', 'a:rivals-3', 'a:sot-2']);
 	});
 	it('does not list the current drop twice', () => {
 		const rows = progressRows([
@@ -65,7 +77,7 @@ describe('progressRows', () => {
 	});
 	it('keeps the same drop on two accounts', () => {
 		const rows = progressRows([runner('a', { up_next: [tgt('x', 20)] }), runner('b', { up_next: [tgt('x', 40)] })]);
-		expect(ids(rows)).toEqual(['b:x', 'a:x']);
+		expect(ids(rows)).toEqual(['a:x', 'b:x']);
 	});
 	it('leaves out zero-minute and complete drops', () => {
 		const rows = progressRows([runner('a', { up_next: [tgt('zero', 0), tgt('done', 60), tgt('over', 90), tgt('half', 30)] })]);
@@ -112,11 +124,11 @@ describe('progressGroups', () => {
 				runner('c', { current: tgt('c-cur', 30) })
 			])
 		);
-		expect(gs.map((g) => g.runner.account_id)).toEqual(['c', 'a', 'b']);
-		expect(gs[1].current?.target.benefit_id).toBe('a-cur');
-		expect(gs[1].rows.map((x) => x.target.benefit_id)).toEqual(['a-cur', 'a-q']);
+		expect(gs.map((g) => g.runner.account_id)).toEqual(['a', 'c', 'b']);
+		expect(gs[0].current?.target.benefit_id).toBe('a-cur');
+		expect(gs[0].rows.map((x) => x.target.benefit_id)).toEqual(['a-cur', 'a-q']);
 		expect(gs[2].current).toBeNull();
-		expect(gs[2].rows.map((x) => x.target.benefit_id)).toEqual(['b-q2', 'b-q1']);
+		expect(gs[2].rows.map((x) => x.target.benefit_id)).toEqual(['b-q1', 'b-q2']);
 	});
 });
 
