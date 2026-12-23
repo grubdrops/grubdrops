@@ -229,11 +229,11 @@ func (s *Settings) SetNotifyKinds(ctx context.Context, claim, progress, auth, er
 }
 
 // CanaryTwitchChannel is the Twitch channel used for accrual canary checks.
-// Default "alveussanctuary" (always-live charity stream).
+// Default "alveus" (always-live charity stream, formerly alveussanctuary).
 func (s *Settings) CanaryTwitchChannel(ctx context.Context) (string, error) {
 	raw, err := s.getString(ctx, keyCanaryTwitchChannel)
 	if err != nil || raw == "" {
-		return "alveussanctuary", err
+		return "alveus", err
 	}
 	return raw, nil
 }

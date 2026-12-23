@@ -37,7 +37,7 @@ func TestSettings_Canary(t *testing.T) {
 
 	tw, err := s.CanaryTwitchChannel(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, "alveussanctuary", tw)
+	assert.Equal(t, "alveus", tw)
 
 	kk, err := s.CanaryKickChannel(ctx)
 	require.NoError(t, err)

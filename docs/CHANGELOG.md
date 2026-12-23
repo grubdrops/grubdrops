@@ -16,6 +16,10 @@ All notable changes to GrubDrops.
 
 - **Pull requests go to `next`.** It is now the default branch; `master` holds the latest release and moves only when one ships. See [CONTRIBUTING.md](../CONTRIBUTING.md).
 
+### Fixed
+
+- **The Twitch accrual canary watches alveus.** The default channel alveussanctuary was renamed to alveus on Twitch, so the canary's playlist check got a 404. Migration 0040 moves a canary still set to the old name; a channel you picked stays.
+
 ## [2.5.8] — 2026-12-22
 
 ### Added
