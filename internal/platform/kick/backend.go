@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/grubdrops/grubdrops/internal/auth/browser"
@@ -53,6 +54,10 @@ type Backend struct {
 	// wsFailed so the next StartWatch falls back to the Chrome sidecar. Requires
 	// a sidecar client; without one it degrades to pure WS.
 	autoWatch bool
+
+	// followedWarned is set after the first failed followed channels
+	// request, which warns; later ones log at debug.
+	followedWarned atomic.Bool
 
 	mu          sync.Mutex
 	wsFailed    map[string]bool   // accountID -> WS died, use Chrome fallback (auto mode)
@@ -561,9 +566,15 @@ func (b *Backend) ListEligibleChannels(ctx context.Context, s platform.Session, 
 	found := b.languageStreams(ctx, s, c)
 	byLang := languageBySlug(found)
 	preferLanguages(pool, byLang, s.StreamLanguages)
+	// Followed channels live on the game go before languages. An open
+	// campaign counts on any live channel of its game, as the directory
+	// fallback below assumes, so they join its probe list; a restricted one
+	// only reorders its own. Neither touches the shared category pool.
+	followed := b.followedOnGame(ctx, s, c)
+	pool = preferFollowed(pool, followed, openCampaign)
 
 	if live := b.probeLive(ctx, s, c, pool); len(live) > 0 {
-		return withLanguages(live, byLang), nil
+		return withFollowed(withLanguages(live, byLang), followed), nil
 	}
 
 	// Directory fallback for OPEN campaigns: when the pooled candidates (own +
@@ -577,7 +588,7 @@ func (b *Backend) ListEligibleChannels(ctx context.Context, s platform.Session, 
 	// never reach here — only their own listed channels can accrue.
 	if openCampaign {
 		if live := b.discoverCategoryChannels(ctx, s, c, found); len(live) > 0 {
-			return withLanguages(live, byLang), nil
+			return withFollowed(withLanguages(live, byLang), followed), nil
 		}
 	}
 
@@ -802,6 +813,72 @@ func preferLanguages(pool []kickChannel, byLang map[string]string, langs []strin
 func withLanguages(streams []platform.Stream, byLang map[string]string) []platform.Stream {
 	for i := range streams {
 		streams[i].Language = byLang[strings.ToLower(streams[i].Channel)]
+	}
+	return streams
+}
+
+// followedOnGame lists the account's followed channels live on the
+// campaign's game, as lowercase slugs in Kick's order. Empty without
+// Session.PreferFollowed; a failed request gives none.
+func (b *Backend) followedOnGame(ctx context.Context, s platform.Session, c platform.Campaign) []string {
+	if !s.PreferFollowed {
+		return nil
+	}
+	chans, err := b.api.FollowedChannels(ctx, s)
+	if err != nil {
+		// Warn once: a refused request would otherwise leave the switch
+		// doing nothing without a trace.
+		if b.followedWarned.CompareAndSwap(false, true) {
+			slog.Warn("kick followed channels failed; followed channels first does nothing until it works", "account", s.AccountID, "err", err)
+		} else {
+			slog.Debug("kick followed channels failed", "account", s.AccountID, "err", err)
+		}
+		return nil
+	}
+	b.mu.Lock()
+	slug := b.categorySlugs[c.Game]
+	b.mu.Unlock()
+	var out []string
+	for _, ch := range chans {
+		if ch.IsLive && ch.Slug != "" && entryMatchesCategory(ch.CategoryName, ch.CategorySlug, slug, c.Game) {
+			out = append(out, strings.ToLower(ch.Slug))
+		}
+	}
+	return out
+}
+
+// preferFollowed moves the pool's followed channels to the front, in
+// followed order. add also puts followed channels missing from the pool
+// there. It returns a new slice, deduped by slug.
+func preferFollowed(pool []kickChannel, followed []string, add bool) []kickChannel {
+	if len(followed) == 0 {
+		return pool
+	}
+	inPool := make(map[string]kickChannel, len(pool))
+	for _, ch := range pool {
+		k := strings.ToLower(ch.Slug)
+		if _, ok := inPool[k]; !ok {
+			inPool[k] = ch
+		}
+	}
+	first := make([]kickChannel, 0, len(followed))
+	for _, slug := range followed {
+		if ch, ok := inPool[slug]; ok {
+			first = append(first, ch)
+		} else if add {
+			first = append(first, kickChannel{Slug: slug})
+		}
+	}
+	return mergeChannels(mergeChannels(nil, first), pool)
+}
+
+// withFollowed sets Followed on the streams whose slug is in followed.
+func withFollowed(streams []platform.Stream, followed []string) []platform.Stream {
+	if len(followed) == 0 {
+		return streams
+	}
+	for i := range streams {
+		streams[i].Followed = slices.Contains(followed, strings.ToLower(streams[i].Channel))
 	}
 	return streams
 }

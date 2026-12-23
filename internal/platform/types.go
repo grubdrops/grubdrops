@@ -44,7 +44,7 @@ type Session struct {
 	// Stream.Language. Not persisted.
 	StreamLanguages []string `json:"-"`
 	// PreferFollowed makes ListEligibleChannels look for channels the
-	// account follows and set Stream.Followed. Twitch only. Not persisted.
+	// account follows and set Stream.Followed. Not persisted.
 	PreferFollowed bool `json:"-"`
 }
 

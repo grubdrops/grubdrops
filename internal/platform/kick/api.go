@@ -147,6 +147,34 @@ func (a *api) DiscoverChannelsForCategory(ctx context.Context, sess platform.Ses
 	return out, nil
 }
 
+// followedChannel is one entry of /api/v2/channels/followed, the list behind
+// the web sidebar. Shape checked live 2026-12-23.
+type followedChannel struct {
+	Slug         string `json:"channel_slug"`
+	IsLive       bool   `json:"is_live"`
+	CategoryName string `json:"category_name"`
+	CategorySlug string `json:"category_slug"`
+}
+
+// FollowedChannels is the first page of the channels the account follows,
+// with each one's live state and category. AUTHED.
+func (a *api) FollowedChannels(ctx context.Context, sess platform.Session) ([]followedChannel, error) {
+	body, status, err := a.d.do(ctx, sess, http.MethodGet, discoveryBase+"/api/v2/channels/followed", nil)
+	if err != nil {
+		return nil, err
+	}
+	if status != http.StatusOK {
+		return nil, &statusError{what: "followed channels", status: status}
+	}
+	var resp struct {
+		Channels []followedChannel `json:"channels"`
+	}
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return nil, fmt.Errorf("decode followed channels: %w", err)
+	}
+	return resp.Channels, nil
+}
+
 // entryMatchesCategory reports whether an entry's category (name, slug) is
 // the wanted one. Slug match is exact; name match is case/space-insensitive
 // against the game's display name ("PUBG: BATTLEGROUNDS" vs "PUBG:

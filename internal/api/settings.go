@@ -125,7 +125,7 @@ type settingsBody struct {
 	// ScanIntervalMin is how often accounts check for new campaigns.
 	ScanIntervalMin int  `json:"scan_interval_min"`
 	Preempt         bool `json:"preempt"`
-	// PreferFollowed picks followed Twitch channels first. Read at each
+	// PreferFollowed picks followed channels first. Read at each
 	// channel pick.
 	PreferFollowed bool `json:"prefer_followed"`
 	// StreamLanguages are the preferred stream languages, first choice

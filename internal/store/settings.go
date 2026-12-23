@@ -403,7 +403,7 @@ func (s *Settings) SetPreempt(ctx context.Context, on bool) error {
 	return s.setBool(ctx, keyPreempt, on)
 }
 
-// PreferFollowed reports whether a Twitch drop watch picks a channel the
+// PreferFollowed reports whether a drop watch picks a channel the
 // account follows first. Default off.
 func (s *Settings) PreferFollowed(ctx context.Context) (bool, error) {
 	return s.boolKey(ctx, keyPreferFollowed, false)
