@@ -24,15 +24,16 @@ const followsReadTimeout = 20 * time.Second
 
 type importFollowsJSON struct {
 	forceWatchJSON
-	Added   int `json:"added"`
-	Skipped int `json:"skipped"` // followed channels left out by the cap
-	Max     int `json:"max"`
+	Added int  `json:"added"`
+	More  bool `json:"more"` // followed channels were left out by the cap
+	Max   int  `json:"max"`
 }
 
-// importFollows ticks the account on up to follows.MaxImport of the channels
-// it follows and has not ticked yet, newest follow first, once. The list is
-// read, changed and saved under its edit lock after the platform read, so a
-// panel save made meanwhile is kept.
+// importFollows ticks the account on channels it follows and has not ticked
+// yet, newest follow first, until it has follows.MaxImport ticked on its
+// platform, once. The platform walk stops as soon as it has enough names for
+// the list as it was; the list is then read again, changed and saved under its
+// edit lock, so a panel save made during the walk is kept.
 func (s *server) importFollows(w http.ResponseWriter, r *http.Request) {
 	if s.d.ForceWatch == nil || s.d.ReadFollows == nil {
 		writeErr(w, http.StatusServiceUnavailable, "unavailable")
@@ -48,8 +49,20 @@ func (s *server) importFollows(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	fw := s.d.ForceWatch
+	before, err := fw.List(ctx)
+	if err != nil {
+		slog.Error("import follows: list failed", "kind", "error", "account", id, "err", err)
+		writeErr(w, http.StatusInternalServerError, "internal")
+		return
+	}
+	valid := func(name string) bool { return store.ValidForceChannel(acc.Platform, name) }
+	enough := func(names []string) bool {
+		_, _, more := follows.Import(before, id, acc.Platform, names, valid, follows.MaxImport)
+		return more
+	}
 	rctx, cancel := context.WithTimeout(ctx, followsReadTimeout)
-	followed, err := s.d.ReadFollows(rctx, id)
+	followed, err := s.d.ReadFollows(rctx, id, enough)
 	cancel()
 	switch {
 	case errors.Is(err, ErrNoSession):
@@ -64,14 +77,12 @@ func (s *server) importFollows(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fw := s.d.ForceWatch
 	fw.Edit.Lock()
 	list, err := fw.List(ctx)
 	var next []store.ForceChannel
-	added, skipped := 0, 0
+	added, more := 0, false
 	if err == nil {
-		valid := func(name string) bool { return store.ValidForceChannel(acc.Platform, name) }
-		next, added, skipped = follows.Import(list, id, acc.Platform, followed, valid, follows.MaxImport)
+		next, added, more = follows.Import(list, id, acc.Platform, followed, valid, follows.MaxImport)
 		if added > 0 {
 			if err = fw.Set(ctx, next); err == nil {
 				list, err = fw.List(ctx)
@@ -85,7 +96,7 @@ func (s *server) importFollows(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if added > 0 {
-		slog.Info("import follows: channels added", "account", id, "followed", len(followed), "added", added, "skipped", skipped)
+		slog.Info("import follows: channels added", "account", id, "followed", len(followed), "added", added, "more", more)
 		if s.d.ForceChanged != nil {
 			s.d.ForceChanged()
 		}
@@ -93,5 +104,5 @@ func (s *server) importFollows(w http.ResponseWriter, r *http.Request) {
 			s.d.Hub.Publish(Event{Name: EventForceWatch, Data: struct{}{}})
 		}
 	}
-	writeJSON(w, http.StatusOK, importFollowsJSON{forceWatchJSON: s.forceView(list), Added: added, Skipped: skipped, Max: follows.MaxImport})
+	writeJSON(w, http.StatusOK, importFollowsJSON{forceWatchJSON: s.forceView(list), Added: added, More: more, Max: follows.MaxImport})
 }

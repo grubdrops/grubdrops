@@ -824,7 +824,7 @@ func (b *Backend) followedOnGame(ctx context.Context, s platform.Session, c plat
 	if !s.PreferFollowed {
 		return nil
 	}
-	chans, err := b.api.FollowedChannels(ctx, s)
+	chans, _, err := b.api.FollowedChannels(ctx, s, "") // the first page is enough here
 	if err != nil {
 		// Warn once: a refused request would otherwise leave the switch
 		// doing nothing without a trace.

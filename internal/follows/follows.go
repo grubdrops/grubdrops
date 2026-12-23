@@ -8,24 +8,29 @@ import (
 	"github.com/grubdrops/grubdrops/internal/store"
 )
 
-// MaxImport caps the channels one import adds for an account: every Points
-// watch channel is looked up every few minutes, so an account that follows
-// hundreds of channels must not fill the list.
+// MaxImport caps the channels an import leaves an account with on a
+// platform: every Points watch channel is looked up every few minutes, so an
+// account that follows hundreds of channels must not fill the list. Add
+// channel is not capped.
 const MaxImport = 30
 
-// Import ticks account acct on up to max of followed, the channels it
-// follows on plat in the order to take them, that it has not ticked yet. A
+// Import ticks account acct on followed, the channels it follows on plat in
+// the order to take them, until it has limit channels ticked on plat. A
 // channel already on the list keeps its rank; a new one goes to the bottom.
 // valid rejects names the list cannot hold. It returns the new list, how many
-// channels it ticked and how many it left out because of max.
-func Import(list []store.ForceChannel, acct, plat string, followed []string, valid func(string) bool, max int) (out []store.ForceChannel, added, skipped int) {
-	out = make([]store.ForceChannel, len(list), len(list)+max)
+// channels it ticked and whether followed has more it left out for the cap.
+func Import(list []store.ForceChannel, acct, plat string, followed []string, valid func(string) bool, limit int) (out []store.ForceChannel, added int, more bool) {
+	out = make([]store.ForceChannel, len(list), len(list)+max(limit, 0))
 	at := map[string]int{}
+	room := limit
 	for i, c := range list {
 		c.Accounts = slices.Clone(c.Accounts)
 		out[i] = c
 		if c.Platform == plat {
 			at[c.Channel] = i
+			if slices.Contains(c.Accounts, acct) {
+				room--
+			}
 		}
 	}
 	seen := map[string]bool{}
@@ -38,9 +43,8 @@ func Import(list []store.ForceChannel, acct, plat string, followed []string, val
 		if ok && slices.Contains(out[i].Accounts, acct) {
 			continue
 		}
-		if added >= max {
-			skipped++
-			continue
+		if added >= room {
+			return out, added, true
 		}
 		if ok {
 			out[i].Accounts = append(out[i].Accounts, acct)
@@ -51,5 +55,5 @@ func Import(list []store.ForceChannel, acct, plat string, followed []string, val
 		}
 		added++
 	}
-	return out, added, skipped
+	return out, added, false
 }

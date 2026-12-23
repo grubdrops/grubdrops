@@ -7,9 +7,10 @@ import (
 	"github.com/grubdrops/grubdrops/internal/platform"
 )
 
-// readFollows lists the channels accountID follows with its loaded session.
+// readFollows lists the channels accountID follows with its loaded session,
+// until enough says so.
 // Serves api.Deps.ReadFollows.
-func (ro *roster) readFollows(ctx context.Context, accountID string) ([]string, error) {
+func (ro *roster) readFollows(ctx context.Context, accountID string, enough func([]string) bool) ([]string, error) {
 	ls, ok := ro.loaded.get(accountID)
 	if !ok {
 		return nil, api.ErrNoSession
@@ -18,5 +19,5 @@ func (ro *roster) readFollows(ctx context.Context, accountID string) ([]string, 
 	if !ok {
 		return nil, api.ErrFollowsUnsupported
 	}
-	return fl.FollowedChannels(ctx, ls.session)
+	return fl.FollowedChannels(ctx, ls.session, enough)
 }

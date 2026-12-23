@@ -10,7 +10,7 @@
 	import { reorder } from '$lib/drag';
 	import { toPut, watchingIds } from '$lib/force-watch';
 	import { formatInt, msToNextMinute, relTime } from '$lib/format';
-	import { t } from '$lib/i18n/index.svelte';
+	import { t, tn } from '$lib/i18n/index.svelte';
 	import { getLive } from '$lib/live-context';
 	import {
 		BAL_KEYS,
@@ -41,6 +41,7 @@
 	import { createRefresh } from '$lib/refresh.svelte';
 	import AddChannel from './AddChannel.svelte';
 	import NewPill from '$lib/components/NewPill.svelte';
+	import Hint from '$lib/components/Hint.svelte';
 	import PointsModePicker from '$lib/components/PointsMode.svelte';
 
 	/**
@@ -169,10 +170,12 @@
 			live.forceWatchVersion = r.version;
 			const text =
 				r.added === 0
-					? t('points.import_none')
-					: r.skipped > 0
-						? t('points.import_capped', { n: r.added, more: r.skipped, max: r.max })
-						: t('points.import_done', { n: r.added });
+					? r.more
+						? t('points.import_full', { max: r.max })
+						: t('points.import_none')
+					: r.more
+						? tn('points.import_capped', r.added, { max: r.max })
+						: tn('points.import_done', r.added);
 			imported = { text, bad: false };
 		} catch (err) {
 			const code = (err as { code?: string }).code;
@@ -423,15 +426,16 @@
 
 	{#if live.forceWatch !== null && accts.length}
 		<div class="import">
-			<h2 class="rh">{t('points.import_label')}<NewPill since="2.6" /></h2>
+			<h2 class="rh">{t('points.import_label')}<NewPill since="2.7" /></h2>
 			<div class="import-row">
 				{#each accts as a (a.id)}
-					<button type="button" class="btn" disabled={importing !== null} onclick={() => importFollows(a.id)}
+					<button type="button" class="btn" disabled={importing !== null || !a.enabled || a.needs_login}
+						onclick={() => importFollows(a.id)}
 						>{importing === a.id ? t('points.importing') : t('points.import_btn', { name: a.name })}</button
 					>
 				{/each}
 			</div>
-			<p class="legend">{t('points.import_sub', { max: 30 })}</p>
+			<Hint text={t('points.import_sub', { max: 30 })} />
 			{#if imported}<p class:bad={imported.bad} class="legend" role="status">{imported.text}</p>{/if}
 		</div>
 	{/if}

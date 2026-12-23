@@ -37,7 +37,7 @@ type channelFollowsResp struct {
 
 // FollowedChannels lists the logins the account follows, newest follow
 // first. Satisfies platform.FollowLister.
-func (b *Backend) FollowedChannels(ctx context.Context, s platform.Session) ([]string, error) {
+func (b *Backend) FollowedChannels(ctx context.Context, s platform.Session, enough func([]string) bool) ([]string, error) {
 	b.c.bind(s)
 	var out []string
 	cursor := ""
@@ -60,7 +60,7 @@ func (b *Backend) FollowedChannels(ctx context.Context, s platform.Session) ([]s
 			}
 			cursor = e.Cursor
 		}
-		if !f.PageInfo.HasNextPage || cursor == "" || len(f.Edges) == 0 {
+		if !f.PageInfo.HasNextPage || cursor == "" || len(f.Edges) == 0 || (enough != nil && enough(out)) {
 			return out, nil
 		}
 	}

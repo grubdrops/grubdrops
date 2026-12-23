@@ -354,8 +354,9 @@ func TestPutForceWatch_StaleVersionConflicts(t *testing.T) {
 func TestImportFollows(t *testing.T) {
 	var asked string
 	e := newResEnv(t, func(d *Deps) {
-		d.ReadFollows = func(_ context.Context, id string) ([]string, error) {
+		d.ReadFollows = func(_ context.Context, id string, enough func([]string) bool) ([]string, error) {
 			asked = id
+			assert.False(t, enough([]string{"newest", "mine"}), "room for 29 more")
 			return []string{"newest", "mine", "older"}, nil
 		}
 	})
@@ -366,13 +367,14 @@ func TestImportFollows(t *testing.T) {
 	require.Equal(t, 200, resp.StatusCode, string(b))
 	assert.Equal(t, "a1", asked)
 	var got struct {
-		Version        string
-		Added, Skipped int
-		Max            int
+		Version string
+		Added   int
+		More    bool
+		Max     int
 	}
 	require.NoError(t, json.Unmarshal(b, &got))
 	assert.Equal(t, 2, got.Added)
-	assert.Equal(t, 0, got.Skipped)
+	assert.False(t, got.More)
 	assert.Equal(t, 30, got.Max)
 	assert.NotEmpty(t, got.Version)
 	assert.Equal(t, []store.ForceChannel{
@@ -385,7 +387,7 @@ func TestImportFollows(t *testing.T) {
 func TestImportFollows_Errors(t *testing.T) {
 	var err error
 	e := newResEnv(t, func(d *Deps) {
-		d.ReadFollows = func(context.Context, string) ([]string, error) { return nil, err }
+		d.ReadFollows = func(context.Context, string, func([]string) bool) ([]string, error) { return nil, err }
 	})
 	_, tok := e.session()
 	for _, c := range []struct {

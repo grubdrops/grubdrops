@@ -6,7 +6,7 @@ All notable changes to GrubDrops.
 
 ### Added
 
-- **Import followed channels.** The Points page has an "Import {account}'s follows" button per Twitch and Kick account, under Add channel. One click reads the account's followed channels once and ticks it on up to 30 it hasn't ticked yet: ones already on the list keep their rank, new ones go to the bottom. Twitch gives the newest follows first (`ChannelFollows` persisted query, `order: DESC`); Kick's `/api/v2/channels/followed` has no follow date, so its order is the sidebar's. Nothing runs in the background. A browser-mode login can't list its follows and says so. New `POST /api/accounts/{id}/import-follows` returns the list with `added`, `skipped` (left out by the cap) and `max`.
+- **Import followed channels.** The Points page has an "Import {account}'s follows" button per Twitch and Kick account, under Add channel. One click reads the account's followed channels once and ticks it on the ones it hasn't ticked yet until it has 30 ticked on that platform, then adds nothing more: ones already on the list keep their rank, new ones go to the bottom. Add channel stays uncapped. The button is off for a paused account or one that needs a login. Twitch gives the newest follows first (`ChannelFollows` persisted query, `order: DESC`); Kick's `/api/v2/channels/followed` has no follow date, so its order is the sidebar's. Nothing runs in the background. While Twitch runs in browser mode it can't read follows and says so. New `POST /api/accounts/{id}/import-follows` returns the list with `added`, `more` (followed channels left out by the cap) and `max`.
 
 ### Changed
 
