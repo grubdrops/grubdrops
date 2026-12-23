@@ -4,6 +4,8 @@ All notable changes to GrubDrops.
 
 ## [Unreleased]
 
+## [2.6.0] — 2026-12-23
+
 ### Added
 
 - **Followed channels first** (#131). A switch in Settings → Engine, off by default, for Twitch and Kick. A drop watch picks a live channel the account follows that has the drop, even a small one outside the busiest channels. It goes before preferred languages; Points watch channels still go first. On Kick it costs one request per pick, and a restricted campaign only reorders its own channels. `GET` and `PUT /api/settings` gain `prefer_followed`.
