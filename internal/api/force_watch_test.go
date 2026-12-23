@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -57,19 +58,19 @@ func TestGetForceWatch(t *testing.T) {
 		{"platform":"twitch","channel":"keshaeuw","live":true,"accounts":["a1"],"watching":["a1"]},
 		{"platform":"kick","channel":"xqc","live":false,"accounts":["b2"],"watching":[]},
 		{"platform":"twitch","channel":"unseen","live":null,"accounts":[],"watching":[]}
-	]}`, string(b))
+	]}`, noVersion(t, b))
 }
 
 func TestGetForceWatch_NilLiveAndEmpty(t *testing.T) {
 	e := newResEnv(t, nil)
 	resp, b := e.do("GET", "/api/force-watch", "", nil)
 	require.Equal(t, 200, resp.StatusCode, string(b))
-	assert.JSONEq(t, `{"channels":[]}`, string(b))
+	assert.JSONEq(t, `{"channels":[]}`, noVersion(t, b))
 
 	e.setForce([]store.ForceChannel{{Platform: "twitch", Channel: "keshaeuw"}})
 	resp, b = e.do("GET", "/api/force-watch", "", nil)
 	require.Equal(t, 200, resp.StatusCode, string(b))
-	assert.JSONEq(t, `{"channels":[{"platform":"twitch","channel":"keshaeuw","live":null,"accounts":[],"watching":[]}]}`, string(b))
+	assert.JSONEq(t, `{"channels":[{"platform":"twitch","channel":"keshaeuw","live":null,"accounts":[],"watching":[]}]}`, noVersion(t, b))
 }
 
 func TestPutForceWatch_ReplacesAndNotifies(t *testing.T) {
@@ -92,7 +93,7 @@ func TestPutForceWatch_ReplacesAndNotifies(t *testing.T) {
 	assert.JSONEq(t, `{"channels":[
 		{"platform":"kick","channel":"xqc","live":true,"accounts":["b2"],"watching":[]},
 		{"platform":"twitch","channel":"keshaeuw","live":null,"accounts":["a1"],"watching":[]}
-	]}`, string(b))
+	]}`, noVersion(t, b))
 	assert.Equal(t, []store.ForceChannel{
 		{Platform: "kick", Channel: "xqc", Accounts: []string{"b2"}},
 		{Platform: "twitch", Channel: "keshaeuw", Accounts: []string{"a1"}},
@@ -108,7 +109,7 @@ func TestPutForceWatch_ReplacesAndNotifies(t *testing.T) {
 	// An empty list clears it.
 	resp, b = e.do("PUT", "/api/force-watch", tok, map[string]any{"channels": []any{}})
 	require.Equal(t, 200, resp.StatusCode, string(b))
-	assert.JSONEq(t, `{"channels":[]}`, string(b))
+	assert.JSONEq(t, `{"channels":[]}`, noVersion(t, b))
 	assert.Empty(t, e.forceList())
 	assert.Equal(t, 2, changed)
 }
@@ -303,4 +304,105 @@ func TestForceWatchers_CountsSecondChannel(t *testing.T) {
 		{AccountID: "a2", Platform: "twitch", Channel: "x", ExtraChannel: "two", State: runner.StateWatching},
 	})
 	assert.Equal(t, map[string][]string{"twitch/one": {"a1"}, "twitch/two": {"a1"}, "twitch/x": {"a2"}}, got)
+}
+
+// noVersion drops the list version from a force-watch reply, so the tests
+// compare the channels only.
+func noVersion(t *testing.T, b []byte) string {
+	t.Helper()
+	var m map[string]any
+	require.NoError(t, json.Unmarshal(b, &m))
+	assert.NotEmpty(t, m["version"])
+	delete(m, "version")
+	out, err := json.Marshal(m)
+	require.NoError(t, err)
+	return string(out)
+}
+
+func TestPutForceWatch_StaleVersionConflicts(t *testing.T) {
+	e := newResEnv(t, nil)
+	e.setForce([]store.ForceChannel{{Platform: "twitch", Channel: "old", Accounts: []string{"a1"}}})
+	_, tok := e.session()
+
+	resp, b := e.do("GET", "/api/force-watch", "", nil)
+	require.Equal(t, 200, resp.StatusCode, string(b))
+	var got struct{ Version string }
+	require.NoError(t, json.Unmarshal(b, &got))
+
+	// The list changes under the page (another tab saves, or an import adds a channel).
+	e.setForce([]store.ForceChannel{
+		{Platform: "twitch", Channel: "old", Accounts: []string{"a1"}},
+		{Platform: "twitch", Channel: "imported", Accounts: []string{"a1"}},
+	})
+	body := map[string]any{"version": got.Version, "channels": []map[string]any{
+		{"platform": "twitch", "channel": "old", "accounts": []string{"a1"}},
+	}}
+	resp, b = e.do("PUT", "/api/force-watch", tok, body)
+	require.Equal(t, 409, resp.StatusCode, string(b))
+	assert.JSONEq(t, `{"error":"conflict"}`, string(b))
+	assert.Len(t, e.forceList(), 2, "a stale save changes nothing")
+
+	// The current version saves.
+	resp, b = e.do("GET", "/api/force-watch", "", nil)
+	require.NoError(t, json.Unmarshal(b, &got))
+	body["version"] = got.Version
+	resp, b = e.do("PUT", "/api/force-watch", tok, body)
+	require.Equal(t, 200, resp.StatusCode, string(b))
+	assert.Len(t, e.forceList(), 1)
+}
+
+func TestImportFollows(t *testing.T) {
+	var asked string
+	e := newResEnv(t, func(d *Deps) {
+		d.ReadFollows = func(_ context.Context, id string) ([]string, error) {
+			asked = id
+			return []string{"newest", "mine", "older"}, nil
+		}
+	})
+	e.setForce([]store.ForceChannel{{Platform: "twitch", Channel: "mine", Accounts: []string{"a1"}}})
+	_, tok := e.session()
+
+	resp, b := e.do("POST", "/api/accounts/a1/import-follows", tok, nil)
+	require.Equal(t, 200, resp.StatusCode, string(b))
+	assert.Equal(t, "a1", asked)
+	var got struct {
+		Version        string
+		Added, Skipped int
+		Max            int
+	}
+	require.NoError(t, json.Unmarshal(b, &got))
+	assert.Equal(t, 2, got.Added)
+	assert.Equal(t, 0, got.Skipped)
+	assert.Equal(t, 30, got.Max)
+	assert.NotEmpty(t, got.Version)
+	assert.Equal(t, []store.ForceChannel{
+		{Platform: "twitch", Channel: "mine", Accounts: []string{"a1"}},
+		{Platform: "twitch", Channel: "newest", Accounts: []string{"a1"}},
+		{Platform: "twitch", Channel: "older", Accounts: []string{"a1"}},
+	}, e.forceList())
+}
+
+func TestImportFollows_Errors(t *testing.T) {
+	var err error
+	e := newResEnv(t, func(d *Deps) {
+		d.ReadFollows = func(context.Context, string) ([]string, error) { return nil, err }
+	})
+	_, tok := e.session()
+	for _, c := range []struct {
+		err    error
+		status int
+		code   string
+	}{
+		{ErrNoSession, 409, "not_running"},
+		{ErrFollowsUnsupported, 400, "unsupported"},
+		{errors.New("twitch down"), 502, "upstream"},
+	} {
+		err = c.err
+		resp, b := e.do("POST", "/api/accounts/a1/import-follows", tok, nil)
+		require.Equal(t, c.status, resp.StatusCode, string(b))
+		assert.JSONEq(t, `{"error":"`+c.code+`"}`, string(b))
+	}
+	resp, _ := e.do("POST", "/api/accounts/nope/import-follows", tok, nil)
+	assert.Equal(t, 404, resp.StatusCode)
+	assert.Empty(t, e.forceList())
 }

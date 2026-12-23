@@ -317,6 +317,7 @@
   "force.live": "直播中",
   "force.offline": "未开播",
   "force.save_failed": "无法保存。已重新加载列表。",
+  "force.save_conflict": "你编辑时列表已被更改（其他标签页或导入）。未保存任何内容；列表已重新加载，请重试。",
   "points.accounts": "账号",
   "points.order": "积分观看顺序",
   "points.watching": "积分观看中 · {who}",
@@ -1025,5 +1026,15 @@
   "oidc.full_guide": "完整指南",
   "settings.oidc_off": "未启用 OIDC",
   "settings.expand_advanced": "展开高级设置",
-  "settings.expand_advanced_sub": "让所有高级部分保持展开，Ctrl+F 即可找到。仅限此浏览器。"
+  "settings.expand_advanced_sub": "让所有高级部分保持展开，Ctrl+F 即可找到。仅限此浏览器。",
+  "points.import_label": "导入已关注的频道",
+  "points.import_btn": "导入 {name} 的关注",
+  "points.importing": "正在导入…",
+  "points.import_sub": "将该账号关注但尚未勾选的频道（最多 {max} 个）添加到列表末尾；在 Twitch 上最新关注的优先。列表中的每个频道每 2 分钟检查一次。",
+  "points.import_done": "已添加 {n} 个频道。",
+  "points.import_capped": "已添加 {n} 个频道；另有 {more} 个未添加（每次点击上限 {max} 个）。",
+  "points.import_none": "没有可添加的：所有关注的频道都已勾选。",
+  "points.import_unsupported": "此登录方式不支持。请使用令牌登录以导入关注。",
+  "points.import_not_running": "该账号尚未加载会话。请一分钟后重试。",
+  "points.import_failed": "无法读取关注的频道。请稍后重试。"
 }

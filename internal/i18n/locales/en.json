@@ -317,6 +317,7 @@
   "force.live": "Live",
   "force.offline": "Offline",
   "force.save_failed": "Couldn't save. Reloaded the list.",
+  "force.save_conflict": "The list changed while you edited it (another tab or an import). Nothing was saved; the list is reloaded, try again.",
   "points.accounts": "Accounts",
   "points.order": "Points watch order",
   "points.watching": "Points watching · {who}",
@@ -1025,5 +1026,15 @@
   "oidc.full_guide": "Full guide",
   "settings.oidc_off": "OIDC not enabled",
   "settings.expand_advanced": "Expand advanced settings",
-  "settings.expand_advanced_sub": "Keeps every Advanced section open, so Ctrl+F finds them. This browser only."
+  "settings.expand_advanced_sub": "Keeps every Advanced section open, so Ctrl+F finds them. This browser only.",
+  "points.import_label": "Import followed channels",
+  "points.import_btn": "Import {name}'s follows",
+  "points.importing": "Importing…",
+  "points.import_sub": "Adds up to {max} channels the account follows and hasn't ticked, at the bottom of the list, newest follow first on Twitch. Every channel on the list is checked every 2 minutes.",
+  "points.import_done": "Added {n} channels.",
+  "points.import_capped": "Added {n} channels; {more} more left out (limit {max} a click).",
+  "points.import_none": "Nothing to add: every followed channel is already ticked.",
+  "points.import_unsupported": "Not supported for this login. Log in with a token to import follows.",
+  "points.import_not_running": "The account hasn't loaded its session yet. Try again in a minute.",
+  "points.import_failed": "Couldn't read the followed channels. Try again later."
 }

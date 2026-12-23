@@ -317,6 +317,7 @@
   "force.live": "En directo",
   "force.offline": "Desconectado",
   "force.save_failed": "No se pudo guardar. Se recargó la lista.",
+  "force.save_conflict": "La lista cambió mientras la editabas (otra pestaña o una importación). No se guardó nada; la lista se recargó, inténtalo de nuevo.",
   "points.accounts": "Cuentas",
   "points.order": "Orden del visionado por puntos",
   "points.watching": "Visionado por puntos · {who}",
@@ -1025,5 +1026,15 @@
   "oidc.full_guide": "Guía completa",
   "settings.oidc_off": "OIDC no activado",
   "settings.expand_advanced": "Desplegar ajustes avanzados",
-  "settings.expand_advanced_sub": "Mantiene abiertas todas las secciones Avanzado para que Ctrl+F las encuentre. Solo en este navegador."
+  "settings.expand_advanced_sub": "Mantiene abiertas todas las secciones Avanzado para que Ctrl+F las encuentre. Solo en este navegador.",
+  "points.import_label": "Importar canales seguidos",
+  "points.import_btn": "Importar los seguidos de {name}",
+  "points.importing": "Importando…",
+  "points.import_sub": "Añade hasta {max} canales que la cuenta sigue y no tiene marcados, al final de la lista, los seguidos más recientes primero en Twitch. Cada canal de la lista se comprueba cada 2 minutos.",
+  "points.import_done": "Se añadieron {n} canales.",
+  "points.import_capped": "Se añadieron {n} canales; {more} más quedaron fuera (límite {max} por clic).",
+  "points.import_none": "Nada que añadir: todos los canales seguidos ya están marcados.",
+  "points.import_unsupported": "No es compatible con este inicio de sesión. Inicia sesión con un token para importar los seguidos.",
+  "points.import_not_running": "La cuenta aún no ha cargado su sesión. Inténtalo de nuevo en un minuto.",
+  "points.import_failed": "No se pudieron leer los canales seguidos. Inténtalo más tarde."
 }

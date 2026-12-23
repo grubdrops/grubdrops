@@ -72,6 +72,10 @@ type Deps struct {
 	ForceWatch   *store.ForceWatch
 	ForceLive    func(platform, login string) *bool
 	ForceChanged func() // nil-safe; must return at once, the reload runs in the background
+	// ReadFollows lists the channels an account follows, newest first, with
+	// its loaded session; nil serves 503. Errors: ErrNoSession,
+	// ErrFollowsUnsupported, or the platform's.
+	ReadFollows func(ctx context.Context, accountID string) ([]string, error)
 
 	// Points: cached channel-points balances. Points nil serves 503.
 	// PointsEvery is the refresh interval reported to the UI; 0 = the

@@ -4,6 +4,14 @@ All notable changes to GrubDrops.
 
 ## [Unreleased]
 
+### Added
+
+- **Import followed channels.** The Points page has an "Import {account}'s follows" button per Twitch and Kick account, under Add channel. One click reads the account's followed channels once and ticks it on up to 30 it hasn't ticked yet: ones already on the list keep their rank, new ones go to the bottom. Twitch gives the newest follows first (`ChannelFollows` persisted query, `order: DESC`); Kick's `/api/v2/channels/followed` has no follow date, so its order is the sidebar's. Nothing runs in the background. A browser-mode login can't list its follows and says so. New `POST /api/accounts/{id}/import-follows` returns the list with `added`, `skipped` (left out by the cap) and `max`.
+
+### Changed
+
+- **Points watch list saves check the list version.** `GET` and `PUT /api/force-watch` return a `version`. A `PUT` that sends it back is refused with 409 `conflict` when the list changed since, for example from another tab or an import, so an old page no longer undoes that change. The Points page then reloads the list and says nothing was saved. A `PUT` without `version` saves as before.
+
 ## [2.6.0] — 2026-12-23
 
 ### Added
