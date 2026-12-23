@@ -330,7 +330,6 @@
 								type="text"
 								autocomplete="off"
 								spellcheck="false"
-								placeholder={t('settings.canary_kick_ph')}
 								aria-invalid={chBad ? true : undefined}
 								bind:value={kickCh}
 								oninput={() => ((chDirty = true), (chBad = false))}

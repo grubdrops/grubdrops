@@ -41,7 +41,7 @@ func TestSettings_Canary(t *testing.T) {
 
 	kk, err := s.CanaryKickChannel(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, "", kk)
+	assert.Equal(t, "maherco", kk)
 
 	iv, err := s.CanaryIntervalSec(ctx)
 	require.NoError(t, err)

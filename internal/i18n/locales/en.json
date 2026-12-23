@@ -472,7 +472,6 @@
   "settings.canary_off": "Off",
   "settings.canary_twitch": "Twitch canary channel",
   "settings.canary_kick": "Kick canary channel",
-  "settings.canary_kick_ph": "Empty skips Kick",
   "settings.canary_channels_help": "Pick channels that are almost always live.",
   "settings.canary_channel_invalid": "Up to 25 letters, digits or underscores.",
   "settings.language": "Language",

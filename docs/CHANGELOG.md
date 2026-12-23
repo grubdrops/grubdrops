@@ -15,6 +15,7 @@ All notable changes to GrubDrops.
 ### Changed
 
 - **Pull requests go to `next`.** It is now the default branch; `master` holds the latest release and moves only when one ships. See [CONTRIBUTING.md](../CONTRIBUTING.md).
+- **The Kick accrual canary runs by default, on maherco.** An install that never set a Kick canary channel used to skip Kick; it now checks maherco, as Twitch falls back to alveus. A channel you set stays, and clearing the field brings back maherco.
 
 ### Fixed
 

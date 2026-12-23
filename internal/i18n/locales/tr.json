@@ -472,7 +472,6 @@
   "settings.canary_off": "Kapalı",
   "settings.canary_twitch": "Twitch canary kanalı",
   "settings.canary_kick": "Kick canary kanalı",
-  "settings.canary_kick_ph": "Boş bırakırsanız Kick atlanır",
   "settings.canary_channels_help": "Neredeyse her zaman canlı olan kanalları seçin.",
   "settings.canary_channel_invalid": "En fazla 25 harf, rakam veya alt çizgi.",
   "settings.language": "Dil",

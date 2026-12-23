@@ -472,7 +472,6 @@
   "settings.canary_off": "Desactivado",
   "settings.canary_twitch": "Canal canario de Twitch",
   "settings.canary_kick": "Canal canario de Kick",
-  "settings.canary_kick_ph": "Vacío omite Kick",
   "settings.canary_channels_help": "Elige canales que casi siempre estén en directo.",
   "settings.canary_channel_invalid": "Hasta 25 letras, números o guiones bajos.",
   "settings.language": "Idioma",

@@ -243,9 +243,13 @@ func (s *Settings) SetCanaryTwitchChannel(ctx context.Context, v string) error {
 }
 
 // CanaryKickChannel is the Kick channel used for accrual canary checks.
-// Default "" (empty = canary skipped for Kick).
+// Default "maherco".
 func (s *Settings) CanaryKickChannel(ctx context.Context) (string, error) {
-	return s.getString(ctx, keyCanaryKickChannel)
+	raw, err := s.getString(ctx, keyCanaryKickChannel)
+	if err != nil || raw == "" {
+		return "maherco", err
+	}
+	return raw, nil
 }
 
 func (s *Settings) SetCanaryKickChannel(ctx context.Context, v string) error {

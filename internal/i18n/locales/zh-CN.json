@@ -472,7 +472,6 @@
   "settings.canary_off": "关闭",
   "settings.canary_twitch": "Twitch 金丝雀频道",
   "settings.canary_kick": "Kick 金丝雀频道",
-  "settings.canary_kick_ph": "留空则跳过 Kick",
   "settings.canary_channels_help": "选择几乎一直在直播的频道。",
   "settings.canary_channel_invalid": "最多 25 个字母、数字或下划线。",
   "settings.language": "语言",
