@@ -191,13 +191,17 @@ func TestDropWatch_PrefersLanguage(t *testing.T) {
 }
 
 // languageFake lists petit only while the session asks for French, as a
-// directory filtered by language does.
+// directory filtered by language does, and friend only while it asks for
+// followed channels.
 type languageFake struct{ *platformtest.Fake }
 
 func (f languageFake) ListEligibleChannels(ctx context.Context, s platform.Session, c platform.Campaign) ([]platform.Stream, error) {
 	out, err := f.Fake.ListEligibleChannels(ctx, s, c)
 	if slices.Contains(s.StreamLanguages, "fr") {
 		out = append(out, platform.Stream{Channel: "petit", ViewerCount: 12, Language: "fr"})
+	}
+	if s.PreferFollowed {
+		out = append(out, platform.Stream{Channel: "friend", ViewerCount: 3, Followed: true})
 	}
 	return out, err
 }
@@ -232,5 +236,53 @@ func TestDropWatch_LiveCheckUsesLanguages(t *testing.T) {
 				t.Fatalf("off=%v, got %+v", tc.off, s)
 			}
 		})
+	}
+}
+
+// A followed channel goes before a preferred language, and the live check
+// lists with the same preference, so the watch stays on it.
+func TestDropWatch_PrefersFollowed(t *testing.T) {
+	f := platformtest.NewFake()
+	openCampaign(f)
+	r := newRunner(f, frenchFirst(f, func(c *Config) {
+		c.Backend = languageFake{f}
+		c.PreferFollowed = func() bool { return true }
+		c.TickInterval = time.Hour // every tick runs the live check
+	}))
+	steps(t, r, 3) // pick, start, tick
+	if s := r.Snapshot(); s.State != StateWatching || s.Channel != "friend" || hasCall(f, "Stop:friend") {
+		t.Fatalf("want the drop watch kept on friend, got %+v calls=%v", s, f.Calls)
+	}
+}
+
+// followFlagFake records whether each listing asked for followed channels.
+type followFlagFake struct {
+	*platformtest.Fake
+	asked *[]bool
+}
+
+func (f followFlagFake) ListEligibleChannels(ctx context.Context, s platform.Session, c platform.Campaign) ([]platform.Stream, error) {
+	*f.asked = append(*f.asked, s.PreferFollowed)
+	return f.Fake.ListEligibleChannels(ctx, s, c)
+}
+
+// The live check asks for followed channels only while the watch is on one:
+// for any other channel the answer could not change anything.
+func TestDropWatch_LiveCheckSkipsFollowedOffFollowedWatch(t *testing.T) {
+	f := platformtest.NewFake()
+	openCampaign(f)
+	var asked []bool
+	r := newRunner(f, func(c *Config) {
+		forceCfg(f)(c)
+		c.Backend = followFlagFake{Fake: f, asked: &asked}
+		c.PreferFollowed = func() bool { return true }
+		c.TickInterval = time.Hour // every tick runs the live check
+	})
+	steps(t, r, 3) // pick, start, tick
+	if s := r.Snapshot(); s.State != StateWatching {
+		t.Fatalf("want a drop watch, got %+v", s)
+	}
+	if !slices.Equal(asked, []bool{true, false}) {
+		t.Fatalf("followed asked per listing = %v, want [true false]", asked)
 	}
 }
