@@ -317,6 +317,7 @@
   "force.live": "En directo",
   "force.offline": "Desconectado",
   "force.save_failed": "No se pudo guardar. Se recargó la lista.",
+  "force.save_conflict": "La lista cambió mientras la editabas (otra pestaña o una importación). No se guardó nada; la lista se recargó, inténtalo de nuevo.",
   "points.accounts": "Cuentas",
   "points.order": "Orden del visionado por puntos",
   "points.watching": "Visionado por puntos · {who}",
@@ -1025,5 +1026,18 @@
   "oidc.full_guide": "Guía completa",
   "settings.oidc_off": "OIDC no activado",
   "settings.expand_advanced": "Desplegar ajustes avanzados",
-  "settings.expand_advanced_sub": "Mantiene abiertas todas las secciones Avanzado para que Ctrl+F las encuentre. Solo en este navegador."
+  "settings.expand_advanced_sub": "Mantiene abiertas todas las secciones Avanzado para que Ctrl+F las encuentre. Solo en este navegador.",
+  "points.import_label": "Importar canales seguidos",
+  "points.import_btn": "Importar los seguidos de {name}",
+  "points.importing": "Importando…",
+  "points.import_sub": "Hasta {max} canales seguidos, los más recientes primero en Twitch. Cada uno se comprueba cada 2 minutos.",
+  "points.import_done.one": "Se añadió {n} canal.",
+  "points.import_done.other": "Se añadieron {n} canales.",
+  "points.import_capped.one": "Se añadió {n} canal. La importación se detiene en {max} canales marcados por cuenta, así que el resto queda fuera.",
+  "points.import_capped.other": "Se añadieron {n} canales. La importación se detiene en {max} canales marcados por cuenta, así que el resto queda fuera.",
+  "points.import_full": "Esta cuenta ya tiene {max} canales marcados, el límite de la importación. Añadir un canal a mano sigue funcionando.",
+  "points.import_none": "Nada que añadir: todos los canales seguidos ya están marcados.",
+  "points.import_unsupported": "No se pueden leer los seguidos mientras Twitch funciona en modo navegador.",
+  "points.import_not_running": "Primero reanuda esta cuenta o inicia sesión en ella.",
+  "points.import_failed": "No se pudieron leer los canales seguidos. Inténtalo más tarde."
 }

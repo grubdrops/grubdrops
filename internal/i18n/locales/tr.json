@@ -317,6 +317,7 @@
   "force.live": "Canlı",
   "force.offline": "Çevrimdışı",
   "force.save_failed": "Kaydedilemedi. Liste yeniden yüklendi.",
+  "force.save_conflict": "Sen düzenlerken liste değişti (başka bir sekme ya da içe aktarma). Hiçbir şey kaydedilmedi; liste yeniden yüklendi, tekrar dene.",
   "points.accounts": "Hesaplar",
   "points.order": "Puan izleme sırası",
   "points.watching": "Puan için izleniyor · {who}",
@@ -1025,5 +1026,18 @@
   "oidc.full_guide": "Tam rehber",
   "settings.oidc_off": "OIDC etkin değil",
   "settings.expand_advanced": "Gelişmiş ayarları aç",
-  "settings.expand_advanced_sub": "Tüm Gelişmiş bölümleri açık tutar, Ctrl+F hepsini bulur. Yalnızca bu tarayıcıda."
+  "settings.expand_advanced_sub": "Tüm Gelişmiş bölümleri açık tutar, Ctrl+F hepsini bulur. Yalnızca bu tarayıcıda.",
+  "points.import_label": "Takip edilen kanalları içe aktar",
+  "points.import_btn": "{name} takiplerini içe aktar",
+  "points.importing": "İçe aktarılıyor…",
+  "points.import_sub": "En fazla {max} takip edilen kanal, Twitch'te en yeniler önce. Her biri 2 dakikada bir kontrol edilir.",
+  "points.import_done.one": "{n} kanal eklendi.",
+  "points.import_done.other": "{n} kanal eklendi.",
+  "points.import_capped.one": "{n} kanal eklendi. İçe aktarma bir hesapta {max} işaretli kanalda durur, kalanlar dışarıda kaldı.",
+  "points.import_capped.other": "{n} kanal eklendi. İçe aktarma bir hesapta {max} işaretli kanalda durur, kalanlar dışarıda kaldı.",
+  "points.import_full": "Bu hesapta zaten {max} işaretli kanal var, içe aktarma sınırı bu. Elle kanal eklemek yine çalışır.",
+  "points.import_none": "Eklenecek bir şey yok: takip edilen tüm kanallar zaten işaretli.",
+  "points.import_unsupported": "Twitch tarayıcı modunda çalışırken takipler okunamaz.",
+  "points.import_not_running": "Önce bu hesabı sürdür veya giriş yap.",
+  "points.import_failed": "Takip edilen kanallar okunamadı. Daha sonra tekrar dene."
 }

@@ -43,6 +43,8 @@ export interface LiveStore {
 	log: HealthEvent[];
 	/** Force watch channels in rank order, or null before they load. */
 	forceWatch: ForceChannel[] | null;
+	/** Version of the loaded Force watch list, sent back on save; '' before it loads. */
+	forceWatchVersion: string;
 	/** Cached channel-points balances per Force watch channel, or null before they load. */
 	points: PointsResp | null;
 	/** The bell feed, newest first, or null before it loads. */
@@ -102,6 +104,7 @@ export function createLive(deps: LiveDeps): LiveStore {
 		recent: [],
 		log: [],
 		forceWatch: null,
+		forceWatchVersion: '',
 		points: null,
 		bell: null,
 		failed: { overview: false, games: false },
@@ -154,7 +157,9 @@ export function createLive(deps: LiveDeps): LiveStore {
 		s.lists = await api.lists();
 	};
 	const loadForceWatch = async () => {
-		s.forceWatch = (await api.forceWatch()).channels;
+		const fw = await api.forceWatch();
+		s.forceWatch = fw.channels;
+		s.forceWatchVersion = fw.version;
 	};
 	const loadPoints = async () => {
 		s.points = await api.points();
