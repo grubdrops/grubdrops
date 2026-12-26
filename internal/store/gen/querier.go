@@ -176,6 +176,7 @@ type Querier interface {
 	RemoveForceChannel(ctx context.Context, arg RemoveForceChannelParams) error
 	RenameGameList(ctx context.Context, arg RenameGameListParams) (int64, error)
 	SetAccountEnabled(ctx context.Context, arg SetAccountEnabledParams) error
+	SetAccountFiller(ctx context.Context, arg SetAccountFillerParams) error
 	SetAccountList(ctx context.Context, arg SetAccountListParams) error
 	SetAccountPointsMode(ctx context.Context, arg SetAccountPointsModeParams) error
 	SetAccountSkipSleep(ctx context.Context, arg SetAccountSkipSleepParams) error

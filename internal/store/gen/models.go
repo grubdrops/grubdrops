@@ -25,6 +25,7 @@ type Account struct {
 	PointsMode       string         `json:"points_mode"`
 	ListID           sql.NullString `json:"list_id"`
 	StreaksOverDrops string         `json:"streaks_over_drops"`
+	Filler           int64          `json:"filler"`
 }
 
 type AccountBlockedChannel struct {

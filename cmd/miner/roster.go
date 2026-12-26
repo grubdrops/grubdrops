@@ -220,10 +220,12 @@ type liveFlags struct {
 	points    platform.PointsMode
 	// streaks is the account's Streaks over drops mode (store.Streaks*).
 	streaks string
+	// filler mines other games once the account's own have no live drop.
+	filler bool
 }
 
 func flagsOf(a gen.Account) liveFlags {
-	return liveFlags{skipSleep: a.SkipSleep != 0, points: pointsModeOf(a), streaks: a.StreaksOverDrops}
+	return liveFlags{skipSleep: a.SkipSleep != 0, points: pointsModeOf(a), streaks: a.StreaksOverDrops, filler: a.Filler != 0}
 }
 
 // pointsModeOf is the points mode account a runs with: its stored mode on
@@ -465,6 +467,7 @@ func (ro *roster) runnerConfig(ctx context.Context, a gen.Account, b platform.Ba
 		AccountID: a.ID, AccountLabel: store.AccountName(a), Platform: a.Platform,
 		Backend: b, Session: sess,
 		Games:           games,
+		Filler:          ro.fillerFor(a),
 		Notifier:        ro.notifier,
 		Claims:          &claimLog{ro: ro},
 		Skips:           ro.skips,
@@ -538,6 +541,24 @@ func (ro *roster) blockedChannelsFor(id string) func() []string {
 			ro.log().Warn("read blocked channels failed", "kind", "error", "account", id, "err", err)
 		}
 		return list
+	}
+}
+
+// fillerFor is the runner's Filler for the account: its switch and the games
+// hidden from Discover, both read live. A failed read mines only its own
+// games.
+func (ro *roster) fillerFor(a gen.Account) func(game string) bool {
+	return func(game string) bool {
+		if game == "" || !ro.flags.get(a).filler {
+			return false
+		}
+		ctx, cancel := context.WithTimeout(ro.ctx, 5*time.Second)
+		defer cancel()
+		hidden, err := store.DiscoverHidden(ctx, ro.q, game)
+		if err != nil {
+			ro.log().Warn("read hidden games failed", "kind", "error", "account", a.ID, "err", err)
+		}
+		return err == nil && !hidden
 	}
 }
 

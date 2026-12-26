@@ -632,6 +632,8 @@
   "accounts.restart": "Çalıştırıcıyı yeniden başlat",
   "accounts.restarted": "Çalıştırıcı yeniden başlatıldı.",
   "accounts.restart_failed": "Çalıştırıcı yeniden başlatılamadı.",
+  "accounts.filler": "Diğer her şeyi kaz",
+  "accounts.filler_sub": "Oyunlarında canlı drop yokken diğer oyunları kazar. Keşfet'te gizlenen oyunlar hariçtir.",
   "accounts.skip_sleep": "Uyku aralığını atla",
   "accounts.skip_sleep_sub": "Uyku aralığında da madencilik yapar.",
   "accounts.streaks_over_drops": "Seriler drop'lardan önce",

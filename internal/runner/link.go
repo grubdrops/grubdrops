@@ -116,7 +116,7 @@ func (r *Runner) retryLinkRefused(ctx context.Context, camps []platform.Campaign
 	seen := map[string]bool{}
 	r.mu.Lock()
 	for _, c := range camps {
-		if _, ok := plan.Match(r.cfg.Games, c.Game); !ok || (c.Status != "" && c.Status != "active") {
+		if !r.mines(c.Game) || (c.Status != "" && c.Status != "active") {
 			continue
 		}
 		for _, b := range c.Benefits {

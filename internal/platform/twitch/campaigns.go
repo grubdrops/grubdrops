@@ -331,6 +331,13 @@ func (d *discovery) listActive(ctx context.Context, sess platform.Session) ([]pl
 			} else {
 				benefits, allowedLogins, err := d.fetchDetails(ctx, sess, c.ID)
 				if err != nil {
+					if ctx.Err() == nil && sess.Optional != nil && sess.Optional(c.Game.DisplayName) {
+						// Emitted without benefits, so nothing mines it; the
+						// next scan tries again.
+						slog.Warn("twitch: campaign details failed; skipping campaign",
+							"account", sess.AccountID, "campaign", c.ID, "err", err)
+						break
+					}
 					return nil, err
 				}
 				d.captureAllowed(c.ID, allowedLogins)

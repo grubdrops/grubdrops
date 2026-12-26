@@ -355,6 +355,8 @@ export interface Account {
 	extra_count: number;
 	/** true: keeps mining through the sleep window. */
 	skip_sleep: boolean;
+	/** true: mines any other game once its own have no live drop. */
+	filler: boolean;
 	/** off: no Force watch, no points. drops_points: Force watch when no drop is live, bonus claimed while watching. points_only: no drops, Force watch channels only. */
 	points_mode: PointsMode;
 	/** default follows the global setting; on: a Twitch drop watch may leave for a Points watch channel owed its watch streak, then come back. */

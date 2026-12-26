@@ -16,6 +16,7 @@ const acct = (id: string, needs_login: boolean): Account => ({
 	skip_count: 0,
 	extra_count: 0,
 	skip_sleep: false,
+	filler: true,
 	points_mode: 'off',
 	streaks_over_drops: 'default',
 	auth: null

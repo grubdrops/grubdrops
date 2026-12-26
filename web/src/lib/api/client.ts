@@ -114,6 +114,8 @@ export interface Api {
 	setAccountEnabled(id: string, enabled: boolean): Promise<void>;
 	/** on: the account keeps mining through the sleep window. */
 	setSkipSleep(id: string, on: boolean): Promise<void>;
+	/** on: mines any other game once the account's own have no live drop. */
+	setFiller(id: string, on: boolean): Promise<void>;
 	/** default follows the global setting; on: a Twitch drop watch may leave for an owed watch streak, then come back. */
 	setStreaksOverDrops(id: string, mode: StreaksMode): Promise<void>;
 	/** off also stops the account's Force watch; its channel assignments stay. */
@@ -323,6 +325,7 @@ export function createClient(opts: ClientOpts): Api {
 			send('PUT', `/api/accounts/${enc(id)}/enabled`, { enabled }) as Promise<void>,
 		setSkipSleep: (id, on) =>
 			send('PUT', `/api/accounts/${enc(id)}/skip-sleep`, { skip_sleep: on }) as Promise<void>,
+		setFiller: (id, on) => send('PUT', `/api/accounts/${enc(id)}/filler`, { filler: on }) as Promise<void>,
 		setStreaksOverDrops: (id, mode) =>
 			send('PUT', `/api/accounts/${enc(id)}/streaks-over-drops`, { streaks_over_drops: mode }) as Promise<void>,
 		setPointsMode: (id, mode) =>

@@ -14,7 +14,7 @@
 	const why = $derived(mineBlock(a, r));
 	const mine = $derived(act.note(a.id, 'mine'));
 	const errs = $derived(
-		(['enabled', 'list', 'skip'] as const).flatMap((f) => {
+		(['enabled', 'list', 'filler', 'skip'] as const).flatMap((f) => {
 			const n = act.note(a.id, f);
 			return n ? [{ f, text: n.text }] : [];
 		})
@@ -67,6 +67,21 @@
 			disabled={act.marks[fieldKey(a.id, 'list')] === 'wait'}
 			onpick={(id) => act.setList(a, id)}
 		/>
+	</div>
+	<div class="opt">
+		<div class="lbl">
+			<b id="fl-{a.id}">{t('accounts.filler')}<SaveMark mark={act.marks[fieldKey(a.id, 'filler')]} /></b>
+			<small>{t('accounts.filler_sub')}</small>
+		</div>
+		<button
+			type="button"
+			class="sw"
+			role="switch"
+			aria-checked={a.filler}
+			aria-labelledby="fl-{a.id}"
+			disabled={act.marks[fieldKey(a.id, 'filler')] === 'wait'}
+			onclick={() => act.setFiller(a, !a.filler)}
+		></button>
 	</div>
 	<div class="opt">
 		<div class="lbl">

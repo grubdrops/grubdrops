@@ -95,6 +95,7 @@ function acct(id: string, name: string, platform: Platform, mode: PointsMode, en
 		skip_count: 0,
 		extra_count: 0,
 		skip_sleep: false,
+		filler: true,
 		points_mode: mode,
 		streaks_over_drops: 'default',
 		auth: null

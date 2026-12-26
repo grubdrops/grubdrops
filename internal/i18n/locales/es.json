@@ -632,6 +632,8 @@
   "accounts.restart": "Reiniciar minero",
   "accounts.restarted": "Minero reiniciado.",
   "accounts.restart_failed": "No se pudo reiniciar el minero.",
+  "accounts.filler": "Minar todo lo demás",
+  "accounts.filler_sub": "Mina cualquier otro juego mientras los tuyos no tengan drops en directo. No incluye los juegos ocultos en Descubrir.",
   "accounts.skip_sleep": "Omitir ventana de descanso",
   "accounts.skip_sleep_sub": "Mina durante la ventana de descanso.",
   "accounts.streaks_over_drops": "Rachas antes que drops",

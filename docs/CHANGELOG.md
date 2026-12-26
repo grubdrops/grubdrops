@@ -4,6 +4,10 @@ All notable changes to GrubDrops.
 
 ## [Unreleased]
 
+### Added
+
+- **Mine everything else.** An account mines any other game with drops once its own games have no live drop, and goes back when one of them does. A switch per account under Settings → Accounts, off by default; games hidden on Discover are left out. An account with no games of its own still mines nothing. `GET /api/accounts` gains `filler` (migration 0041), set by `PUT /api/accounts/{id}/filler`.
+
 ## [2.6.0] — 2026-12-23
 
 ### Added
