@@ -442,27 +442,8 @@ func (r *Runner) maybePreempt(ctx context.Context, res plan.Result, cur plan.Tar
 	if i <= 0 {
 		return
 	}
-	top := res.Queue[0]
-	r.mu.Lock()
-	blocked := time.Now().Before(r.preemptBlocked[top.Campaign.ID])
-	r.mu.Unlock()
-	if blocked {
-		return
-	}
-	streams, err := r.cfg.Backend.ListEligibleChannels(ctx, r.cfg.Session, top.Campaign)
-	if err != nil {
-		return
-	}
-	// Start skips stalled and blocked channels, so a candidate with only
-	// those is not live.
-	streams = r.unblocked(streams)
-	r.mu.Lock()
-	streams = r.unstalledLocked(streams, time.Now())
-	if len(streams) > 0 {
-		r.preemptTo = top.Campaign.ID
-	}
-	r.mu.Unlock()
-	if len(streams) == 0 {
+	top, ok := r.preemptTarget(ctx, res.Queue[:i], cur)
+	if !ok {
 		return
 	}
 	slog.Info("runner preempting drop for a higher-ranked campaign", "kind", "state",
@@ -473,6 +454,58 @@ func (r *Runner) maybePreempt(ctx context.Context, res plan.Result, cur plan.Tar
 	case r.switchCh <- struct{}{}:
 	default:
 	}
+}
+
+// preemptTarget picks what to switch to from ahead, the queue before cur, and
+// marks it as the preempt target. A chosen game yields only to the top
+// campaign. A filler yields to the first chosen game with a live channel, so
+// an offline game at the top does not hold back the ones below it, and never
+// to another filler.
+func (r *Runner) preemptTarget(ctx context.Context, ahead []plan.Target, cur plan.Target) (plan.Target, bool) {
+	filler := !r.chosen(cur.Campaign.Game)
+	seen := map[string]bool{}
+	for _, t := range ahead {
+		id := t.Campaign.ID
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		if filler && !r.chosen(t.Campaign.Game) {
+			break // fillers sort last: no chosen game is left
+		}
+		if r.preemptLive(ctx, t) {
+			return t, true
+		}
+		if !filler {
+			break
+		}
+	}
+	return plan.Target{}, false
+}
+
+// preemptLive reports whether t has a channel to watch now and is not
+// cooling down, and marks it as the preempt target when so.
+func (r *Runner) preemptLive(ctx context.Context, t plan.Target) bool {
+	r.mu.Lock()
+	blocked := time.Now().Before(r.preemptBlocked[t.Campaign.ID])
+	r.mu.Unlock()
+	if blocked {
+		return false
+	}
+	streams, err := r.cfg.Backend.ListEligibleChannels(ctx, r.cfg.Session, t.Campaign)
+	if err != nil {
+		return false
+	}
+	// Start skips stalled and blocked channels, so a candidate with only
+	// those is not live.
+	streams = r.unblocked(streams)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if len(r.unstalledLocked(streams, time.Now())) == 0 {
+		return false
+	}
+	r.preemptTo = t.Campaign.ID
+	return true
 }
 
 // isBlocked reports whether the account blocked channel.

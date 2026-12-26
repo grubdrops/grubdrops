@@ -632,6 +632,8 @@
   "accounts.restart": "重启运行器",
   "accounts.restarted": "运行器已重启。",
   "accounts.restart_failed": "无法重启运行器。",
+  "accounts.filler": "挖掘其他所有游戏",
+  "accounts.filler_sub": "当你的游戏没有直播掉落时，挖掘其他任何游戏。在“发现”中隐藏的游戏除外。",
   "accounts.skip_sleep": "跳过休眠时段",
   "accounts.skip_sleep_sub": "休眠时段内继续挖矿。",
   "accounts.streaks_over_drops": "连续记录优先于掉落",

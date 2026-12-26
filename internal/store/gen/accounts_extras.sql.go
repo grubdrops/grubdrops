@@ -71,7 +71,7 @@ func (q *Queries) DeleteAccountSession(ctx context.Context, accountID string) er
 }
 
 const listAllAccounts = `-- name: ListAllAccounts :many
-SELECT id, platform, display_name, status, webhook_url, fingerprint_json, enabled, created_at, updated_at, avatar_url, custom_name, sort_order, skip_sleep, points_mode, list_id, streaks_over_drops FROM accounts ORDER BY sort_order ASC, created_at ASC
+SELECT id, platform, display_name, status, webhook_url, fingerprint_json, enabled, created_at, updated_at, avatar_url, custom_name, sort_order, skip_sleep, points_mode, list_id, streaks_over_drops, filler FROM accounts ORDER BY sort_order ASC, created_at ASC
 `
 
 func (q *Queries) ListAllAccounts(ctx context.Context) ([]Account, error) {
@@ -100,6 +100,7 @@ func (q *Queries) ListAllAccounts(ctx context.Context) ([]Account, error) {
 			&i.PointsMode,
 			&i.ListID,
 			&i.StreaksOverDrops,
+			&i.Filler,
 		); err != nil {
 			return nil, err
 		}
@@ -112,6 +113,21 @@ func (q *Queries) ListAllAccounts(ctx context.Context) ([]Account, error) {
 		return nil, err
 	}
 	return items, nil
+}
+
+const setAccountFiller = `-- name: SetAccountFiller :exec
+UPDATE accounts SET filler = ?, updated_at = ? WHERE id = ?
+`
+
+type SetAccountFillerParams struct {
+	Filler    int64  `json:"filler"`
+	UpdatedAt int64  `json:"updated_at"`
+	ID        string `json:"id"`
+}
+
+func (q *Queries) SetAccountFiller(ctx context.Context, arg SetAccountFillerParams) error {
+	_, err := q.db.ExecContext(ctx, setAccountFiller, arg.Filler, arg.UpdatedAt, arg.ID)
+	return err
 }
 
 const setAccountPointsMode = `-- name: SetAccountPointsMode :exec

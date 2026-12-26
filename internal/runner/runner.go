@@ -212,6 +212,10 @@ func New(cfg Config) *Runner {
 		cfg.TickInterval = DefaultTick
 	}
 	games := cfg.Games
+	if len(games) == 0 {
+		cfg.Filler = nil
+	}
+	filler := cfg.Filler
 	cfg.Session.AccountID = cfg.AccountID
 	// Always from cfg.Games: a stale Session.Games must not widen or narrow the scan.
 	// A game's Twitch name, when it differs ("Grand Theft Auto VI" for
@@ -228,7 +232,13 @@ func New(cfg Config) *Runner {
 	if cfg.Session.GameFilter == nil {
 		cfg.Session.GameFilter = func(game string) bool {
 			_, ok := plan.Match(games, game)
-			return ok
+			return ok || (filler != nil && filler(game))
+		}
+	}
+	if filler != nil {
+		cfg.Session.Optional = func(game string) bool {
+			_, ok := plan.Match(games, game)
+			return !ok
 		}
 	}
 	r := &Runner{
@@ -893,6 +903,7 @@ func (r *Runner) scan(ctx context.Context, progress []platform.Progress, havePro
 	}
 	res := plan.Build(plan.Input{
 		Games:     r.cfg.Games,
+		Filler:    r.cfg.Filler,
 		Campaigns: camps,
 		Progress:  progress,
 		Claimed:   claimed,
@@ -909,7 +920,7 @@ func (r *Runner) scan(ctx context.Context, progress []platform.Progress, havePro
 	r.queue = res.Queue
 	r.blocked = res.Blocked
 	r.lastScanAt = now
-	r.nextStart = minTime(upcomingStart(r.cfg.Games, camps, now), plan.NextCooldown(res))
+	r.nextStart = minTime(upcomingStart(r.mines, camps, now), plan.NextCooldown(res))
 	r.mu.Unlock()
 	if r.cfg.OnScan != nil {
 		r.cfg.OnScan(ctx, Scan{
@@ -921,15 +932,26 @@ func (r *Runner) scan(ctx context.Context, progress []platform.Progress, havePro
 	return res, nil
 }
 
-// upcomingStart is the earliest start after now of a drop campaign on the
-// games whitelist, or zero when none is upcoming.
-func upcomingStart(games []plan.Game, camps []platform.Campaign, now time.Time) time.Time {
+// chosen reports whether game is on the account's list.
+func (r *Runner) chosen(game string) bool {
+	_, ok := plan.Match(r.cfg.Games, game)
+	return ok
+}
+
+// mines reports whether the account mines game: a chosen one or a filler.
+func (r *Runner) mines(game string) bool {
+	return r.chosen(game) || (r.cfg.Filler != nil && r.cfg.Filler(game))
+}
+
+// upcomingStart is the earliest start after now of a drop campaign mines
+// allows, or zero when none is upcoming.
+func upcomingStart(mines func(game string) bool, camps []platform.Campaign, now time.Time) time.Time {
 	var first time.Time
 	for _, c := range camps {
 		if !c.StartsAt.After(now) || c.Kind == "reward" {
 			continue
 		}
-		if _, ok := plan.Match(games, c.Game); !ok {
+		if !mines(c.Game) {
 			continue
 		}
 		if first.IsZero() || c.StartsAt.Before(first) {

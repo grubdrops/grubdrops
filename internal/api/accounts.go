@@ -29,6 +29,7 @@ func (s *server) routesAccounts(r chi.Router) {
 	r.Delete("/accounts/{id}", s.deleteAccount)
 	r.Put("/accounts/{id}/enabled", s.setAccountEnabled)
 	r.Put("/accounts/{id}/skip-sleep", s.setAccountSkipSleep)
+	r.Put("/accounts/{id}/filler", s.setAccountFiller)
 	r.Put("/accounts/{id}/streaks-over-drops", s.setAccountStreaksOverDrops)
 	r.Put("/accounts/{id}/points-mode", s.setAccountPointsMode)
 	r.Post("/accounts/{id}/twitch/device", s.twitchDeviceStart)
@@ -66,6 +67,7 @@ type accountJSON struct {
 	SkipCount    int     `json:"skip_count"`  // its skips that are on its list
 	ExtraCount   int     `json:"extra_count"` // its extra games that are not on its list
 	SkipSleep    bool    `json:"skip_sleep"`  // true: ignores the sleep window
+	Filler       bool    `json:"filler"`      // true: mines other games once its own have no live drop
 	PointsMode   string  `json:"points_mode"` // off, drops_points or points_only
 	// StreaksOverDrops is default (the global setting), on or off: on lets
 	// a Twitch drop watch leave for a Points watch channel owed its watch
@@ -125,6 +127,7 @@ func (s *server) listAccounts(w http.ResponseWriter, r *http.Request) {
 			Enabled:    a.Enabled != 0,
 			ListID:     listIDPtr(a.ListID),
 			SkipSleep:  a.SkipSleep != 0,
+			Filler:     a.Filler != 0,
 			PointsMode: a.PointsMode,
 
 			StreaksOverDrops: a.StreaksOverDrops,
@@ -336,6 +339,37 @@ func (s *server) setAccountSkipSleep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.accountSettingsChanged(id)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// setAccountFiller turns mining other games, once the account's own have no
+// live drop, on or off. The runner is rebuilt so a filler watch ends at once.
+func (s *server) setAccountFiller(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	var body struct {
+		Filler *bool `json:"filler"`
+	}
+	if !readJSON(w, r, &body) {
+		return
+	}
+	if body.Filler == nil {
+		writeErr(w, http.StatusBadRequest, "bad_request")
+		return
+	}
+	if _, ok := s.account(w, r, id); !ok {
+		return
+	}
+	var v int64
+	if *body.Filler {
+		v = 1
+	}
+	if err := s.d.Q.SetAccountFiller(r.Context(), gen.SetAccountFillerParams{
+		Filler: v, UpdatedAt: time.Now().Unix(), ID: id,
+	}); err != nil {
+		writeErr(w, http.StatusInternalServerError, "internal")
+		return
+	}
+	s.accountChanged(id)
 	w.WriteHeader(http.StatusNoContent)
 }
 

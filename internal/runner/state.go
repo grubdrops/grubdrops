@@ -82,13 +82,18 @@ type Config struct {
 	Backend                           platform.Backend
 	Session                           platform.Session
 	Games                             []plan.Game
-	Notifier                          Notifier             // nil-safe
-	Claims                            ClaimLog             // nil-safe
-	Skips                             SkipStore            // nil-safe
-	LinkNotices                       LinkNoticeStore      // nil = one notice per drop per runner
-	Order                             func() []string      // nil = no override
-	Priority                          func() plan.Priority // read at each plan; nil = ordered
-	Lang                              func() string        // notification language; nil = en
+	// Filler reports whether a game that is not in Games is mined anyway, once
+	// no chosen game has a live drop. Read at each scan; nil = only Games.
+	// Ignored while Games is empty, so a failed list read never mines
+	// everything.
+	Filler      func(game string) bool
+	Notifier    Notifier             // nil-safe
+	Claims      ClaimLog             // nil-safe
+	Skips       SkipStore            // nil-safe
+	LinkNotices LinkNoticeStore      // nil = one notice per drop per runner
+	Order       func() []string      // nil = no override
+	Priority    func() plan.Priority // read at each plan; nil = ordered
+	Lang        func() string        // notification language; nil = en
 	// ScanEvery is the plan rebuild pace, while watching and while sleeping
 	// with an empty queue. Read live; nil or <=0 = the package defaults.
 	ScanEvery func() time.Duration

@@ -158,6 +158,18 @@ export class AccountActions {
 		);
 	}
 
+	setFiller(a: Account, on: boolean): Promise<boolean> {
+		const prev = a.filler;
+		a.filler = on;
+		return this.save(
+			a,
+			'filler',
+			() => api.setFiller(a.id, on),
+			t('accounts.pause_failed', { name: a.name }),
+			() => (a.filler = prev)
+		);
+	}
+
 	setStreaksOverDrops(a: Account, mode: StreaksMode): Promise<boolean> {
 		const prev = a.streaks_over_drops;
 		a.streaks_over_drops = mode;

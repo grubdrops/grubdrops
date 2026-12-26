@@ -194,6 +194,7 @@ func (a *authFlow) refresh(ctx context.Context, s platform.Session) (platform.Se
 		ExpiresAt:    computeExpiresAt(body.ExpiresIn),
 		Cookies:      SynthCookieBlob(body.AccessToken),
 		GameFilter:   s.GameFilter,
+		Optional:     s.Optional,
 		ClientID:     s.ClientID,
 		UserID:       s.UserID,
 		Games:        s.Games,

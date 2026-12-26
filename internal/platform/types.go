@@ -38,6 +38,10 @@ type Session struct {
 	// makes the whitelist canonical, not just a watcher-side filter).
 	// Match should be lenient — compare lowercased name OR slug.
 	GameFilter func(game string) bool `json:"-"`
+	// Optional, when non-nil, reports a game GameFilter allows but the user
+	// did not pick. A failed detail fetch for one skips that campaign instead
+	// of failing the whole scan. Not persisted.
+	Optional func(game string) bool `json:"-"`
 
 	// StreamLanguages are the preferred stream languages, first choice
 	// first. ListEligibleChannels looks further for them and sets

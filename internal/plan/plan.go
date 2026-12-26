@@ -16,7 +16,10 @@ import (
 type Game struct{ Name, Slug, TwitchName string }
 
 type Input struct {
-	Games     []Game // chosen games, priority order (index 0 = top)
+	Games []Game // chosen games, priority order (index 0 = top)
+	// Filler reports whether a game that is not in Games is mined anyway, after
+	// every chosen game. nil = only Games.
+	Filler    func(game string) bool
 	Campaigns []platform.Campaign
 	Progress  []platform.Progress
 	// Benefit IDs in GrubDrops' claim log for this account. A log entry counts as
@@ -118,6 +121,7 @@ func ApplyOrder(q []Target, order []string) []Target {
 
 type entry struct {
 	rank       int
+	filler     bool // not a chosen game: always after the chosen ones
 	restricted bool
 	remaining  int
 	endsAt     time.Time
@@ -176,6 +180,10 @@ func Build(in Input) Result {
 	var entries []entry
 	for _, c := range in.Campaigns {
 		rank, ok := Match(in.Games, c.Game)
+		filler := !ok && in.Filler != nil && in.Filler(c.Game)
+		if filler {
+			rank, ok = len(in.Games), true
+		}
 		if !ok || (c.Status != "" && c.Status != "active") || c.Kind == "reward" {
 			continue
 		}
@@ -184,7 +192,7 @@ func Build(in Input) Result {
 		benefits := append([]platform.DropBenefit(nil), c.Benefits...)
 		sort.SliceStable(benefits, func(i, j int) bool { return benefits[i].RequiredMinutes < benefits[j].RequiredMinutes })
 
-		e := entry{rank: rank, restricted: len(c.AllowedChannels) > 0, endsAt: c.EndsAt, unlinked: unlinked}
+		e := entry{rank: rank, filler: filler, restricted: len(c.AllowedChannels) > 0, endsAt: c.EndsAt, unlinked: unlinked}
 		for _, b := range benefits {
 			if b.RequiredMinutes <= 0 || seen[b.ID] {
 				continue
@@ -225,6 +233,9 @@ func Build(in Input) Result {
 
 	sort.SliceStable(entries, func(i, j int) bool {
 		a, b := entries[i], entries[j]
+		if a.filler != b.filler {
+			return b.filler
+		}
 		if in.Priority == PriorityEndingSoonest {
 			if !a.endsAt.Equal(b.endsAt) {
 				if a.endsAt.IsZero() || b.endsAt.IsZero() {

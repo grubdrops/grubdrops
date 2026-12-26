@@ -3,9 +3,11 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"sort"
 	"strings"
 
+	"github.com/grubdrops/grubdrops/internal/gameslug"
 	"github.com/grubdrops/grubdrops/internal/store/gen"
 )
 
@@ -41,6 +43,16 @@ func ListDiscoverHidden(ctx context.Context, q *gen.Queries) ([]HiddenGame, erro
 		return out[i].Key < out[j].Key
 	})
 	return out, nil
+}
+
+// DiscoverHidden reports whether game, a campaign's game name, is hidden from
+// Discover.
+func DiscoverHidden(ctx context.Context, q *gen.Queries, game string) (bool, error) {
+	_, err := q.GetSettingString(ctx, DiscoverHiddenPrefix+gameslug.Slug(game))
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // SetDiscoverHidden hides the game with group key from Discover, or with
