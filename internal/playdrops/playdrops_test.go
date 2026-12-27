@@ -34,7 +34,7 @@ type rig struct {
 	details    int
 	camps      map[string][]platform.Campaign
 	catErr     map[string]error
-	mined      map[string][]plan.Game // by account; "" = every account
+	listed     map[string][]plan.Game // by account; "" = every account
 	names      map[string]string
 	hidden     []store.HiddenGame
 	sent       []map[string]any
@@ -83,7 +83,7 @@ func newRig(t *testing.T) *rig {
 			c.Benefits = []platform.DropBenefit{{Name: "Hat"}, {Name: "Hat"}, {Name: "Door"}}
 			return c, nil
 		},
-		Mined:       func(_ context.Context, _, id string) ([]plan.Game, error) { return r.mined[id], nil },
+		Listed:      func(_ context.Context, _, id string) ([]plan.Game, error) { return r.listed[id], nil },
 		AccountName: func(_ context.Context, id string) (string, bool, error) { n, ok := r.names[id]; return n, ok, nil },
 		Hidden:      func(context.Context) ([]store.HiddenGame, error) { return r.hidden, nil },
 		Notifier:    r, Lang: func(context.Context) string { return "en" },
@@ -164,7 +164,7 @@ func TestCheck_SkipsMinedHiddenAndNotLive(t *testing.T) {
 	up, over := r.camp("kick", "up", "Apex Legends"), r.camp("kick", "over", "Apex Legends")
 	up.StartsAt, over.EndsAt = r.now.Add(time.Hour), r.now.Add(-time.Minute)
 	r.camps["kick"] = []platform.Campaign{r.camp("kick", "a", "Rust"), r.camp("kick", "b", "Minecraft"), up, over}
-	r.mined = map[string][]plan.Game{"": {{Name: "Rust", Slug: "rust"}}}
+	r.listed = map[string][]plan.Game{"": {{Name: "Rust", Slug: "rust"}}}
 	r.hidden = []store.HiddenGame{{Key: "minecraft", Name: "Minecraft"}}
 	r.set(t, func(c *store.PlayDropsConfig) { linked(c); c.Extra = []string{"Minecraft", "Apex Legends"} })
 	assert.Empty(t, r.check(t).Matches)
@@ -212,7 +212,6 @@ func TestConnectSteam(t *testing.T) {
 	cfg, err = r.Store.Config(ctx)
 	require.NoError(t, err)
 	assert.Empty(t, cfg.SteamKey, "the key goes with the last account")
-	r.check(t)
 	libs, err := r.Store.Libraries(ctx)
 	require.NoError(t, err)
 	assert.Empty(t, libs)
@@ -225,7 +224,7 @@ func TestCheck_LinkedAccounts(t *testing.T) {
 	r.camps["twitch"] = []platform.Campaign{r.camp("twitch", "a", "Rust")}
 	// k1 mines Rust, so the games of every account together hold it too.
 	rust := []plan.Game{{Name: "Rust", Slug: "rust"}}
-	r.mined = map[string][]plan.Game{"": rust, "k1": rust}
+	r.listed = map[string][]plan.Game{"": rust, "k1": rust}
 	link := func(a, b string) []Match {
 		r.set(t, func(c *store.PlayDropsConfig) {
 			linked(c)
@@ -241,7 +240,7 @@ func TestCheck_LinkedAccounts(t *testing.T) {
 	assert.Empty(t, link("gone", ""), "a removed account counts as any")
 
 	// Nobody mines it: one alert per account, none for "any" on top.
-	r.mined = nil
+	r.listed = nil
 	assert.Len(t, link("k1", "k2"), 2)
 	assert.Len(t, link("k1", ""), 1)
 	assert.Len(t, link("", ""), 1)
@@ -302,4 +301,29 @@ func TestRun_ChecksAfterSettingsChange(t *testing.T) {
 	assert.Eventually(t, func() bool { return len(r.Last().Matches) == 1 }, 5*time.Second, 5*time.Millisecond)
 	cancel()
 	<-done
+}
+
+// Only a campaign that starts is new, not one that stops being hidden, listed
+// or linked.
+func TestCheck_OldCampaignsStaySilent(t *testing.T) {
+	r := newRig(t)
+	r.names = map[string]string{"k1": "Kick one"}
+	r.set(t, func(c *store.PlayDropsConfig) {
+		linked(c)
+		c.Extra = []string{"Minecraft", "Apex Legends"}
+		c.Steam[0].Kick = "k1"
+	})
+	r.check(t)
+	r.listed = map[string][]plan.Game{"": {{Name: "Minecraft", Slug: "minecraft"}}}
+	r.hidden = []store.HiddenGame{{Key: store.DiscoverKey("Apex Legends"), Name: "Apex Legends"}}
+	r.camps["kick"] = []platform.Campaign{r.camp("kick", "a", "Rust"), r.camp("kick", "b", "Minecraft"), r.camp("kick", "c", "Apex Legends")}
+	require.Len(t, r.check(t).Matches, 1)
+	require.Len(t, r.sent, 1, "Rust, for k1")
+
+	r.listed, r.hidden, r.names = nil, nil, nil
+	assert.Len(t, r.check(t).Matches, 3)
+	assert.Len(t, r.sent, 1)
+	r.camps["kick"] = append(r.camps["kick"], r.camp("kick", "d", "Rust"))
+	r.check(t)
+	assert.Len(t, r.sent, 2, "a new one still alerts")
 }

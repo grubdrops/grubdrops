@@ -127,3 +127,28 @@ func TestCatalog_KeepsUpcomingWithDrops(t *testing.T) {
 	assert.Equal(t, 60, up.Benefits[0].RequiredMinutes)
 	assert.ElementsMatch(t, []string{"live", "soon"}, details, "no details call for expired")
 }
+
+// Two services read one backend; run with -race.
+func TestCatalog_ReadsAtOnce(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req gqlRequest
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&req))
+		if req.OperationName == OpCampaigns.Name {
+			_, _ = w.Write(loadFixture(t, "campaigns.json"))
+			return
+		}
+		_, _ = w.Write(loadFixture(t, "campaign_details.json"))
+	}))
+	defer srv.Close()
+	b := newForTest(srv.URL)
+	var wg sync.WaitGroup
+	for _, uid := range []string{"1", "2", "1", "2"} {
+		wg.Go(func() {
+			for range 5 {
+				_, err := b.Catalog(context.Background(), platform.Session{AccessToken: "tok", UserID: uid})
+				assert.NoError(t, err)
+			}
+		})
+	}
+	wg.Wait()
+}

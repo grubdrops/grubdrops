@@ -402,13 +402,14 @@ func (d *discovery) fetchDetails(ctx context.Context, sess platform.Session, cam
 		d.mu.Unlock()
 		return cd.benefits, cd.allowed, nil
 	}
+	userID := d.userID // Catalog may set it meanwhile
 	d.mu.Unlock()
 
 	var det campaignDetailsData
 	// channelLogin is resolved as user(id:), so it must be the
 	// authenticated user's numeric id (see discovery.userID).
 	if err := d.c.gql(ctx, sess.AccessToken, OpDropCampaignDetails,
-		map[string]any{"dropID": campaignID, "channelLogin": d.userID}, &det); err != nil {
+		map[string]any{"dropID": campaignID, "channelLogin": userID}, &det); err != nil {
 		return nil, nil, fmt.Errorf("campaign details %s: %w", campaignID, err)
 	}
 	// A null user or campaign is not a real "no drops" answer: say so,

@@ -13,18 +13,24 @@ import (
 var (
 	parensRe  = regexp.MustCompile(`\([^)]*\)|\[[^\]]*\]`)
 	wordRe    = regexp.MustCompile(`[\p{L}\p{N}]+`)
-	editionRe = regexp.MustCompile(`( (19|20)\d\d)?( (standard|deluxe|premium|ultimate|definitive|enhanced|complete|gold|legacy|anniversary|special|game of the year|goty))? edition$`)
+	editionRe = regexp.MustCompile(`( (19|20)\d\d| (standard|deluxe|premium|ultimate|definitive|enhanced|complete|gold|legacy|anniversary|special|game of the year|goty))? edition$`)
 	subRe     = regexp.MustCompile(`\s*(?::|\s[-–—])\s`)
 )
 
 var (
 	dropper = strings.NewReplacer("'", "", "’", "", "`", "", "™", "", "®", "", "©", "", "&", " and ",
 		"é", "e", "è", "e", "ê", "e", "ö", "o", "ü", "u", "ä", "a", "á", "a", "à", "a", "ó", "o", "í", "i", "ñ", "n", "ç", "c")
-	roman    = map[string]string{"ii": "2", "iii": "3", "iv": "4", "vi": "6", "vii": "7", "viii": "8", "ix": "9"}
+	// roman turns sequel numbers into digits, which must be equal to match. A
+	// lone X is often just a letter ("Siege X", "Mega Man X"), so it gets
+	// digits of its own: equal to another X, and to no other number.
+	roman = map[string]string{
+		"ii": "2", "iii": "3", "iv": "4", "v": "5", "vi": "6", "vii": "7", "viii": "8", "ix": "9", "x": "x0",
+		"xi": "11", "xii": "12", "xiii": "13", "xiv": "14", "xv": "15", "xvi": "16", "xvii": "17", "xviii": "18", "xix": "19", "xx": "20",
+	}
 	prefixes = []string{"tom clancys ", "sid meiers ", "the "}
 	// aliases are renames and the short names people type, in words form.
 	aliases = map[string]string{
-		"rainbow six siege x":             "rainbow six siege",
+		"rainbow six siege x0":            "rainbow six siege",
 		"rainbow 6 siege":                 "rainbow six siege",
 		"r6":                              "rainbow six siege",
 		"hunt showdown 1896":              "hunt showdown",
@@ -36,10 +42,8 @@ var (
 		"playerunknowns battlegrounds":    "pubg battlegrounds",
 		"pubg":                            "pubg battlegrounds",
 		"gta 5":                           "grand theft auto 5",
-		"gta v":                           "grand theft auto 5",
-		"grand theft auto v":              "grand theft auto 5",
-		"grand theft auto v legacy":       "grand theft auto 5",
-		"grand theft auto v enhanced":     "grand theft auto 5",
+		"grand theft auto 5 legacy":       "grand theft auto 5",
+		"grand theft auto 5 enhanced":     "grand theft auto 5",
 		"gta 6":                           "grand theft auto 6",
 		"wow":                             "world of warcraft",
 		"lol":                             "league of legends",

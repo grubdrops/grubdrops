@@ -458,9 +458,11 @@ func planGames(list []store.ChosenGame) []plan.Game {
 	return games
 }
 
-// minedGames lists the games one account mines, or with an empty id the games
-// every enabled account of the platform mines, repeats included.
-func (ro *roster) minedGames(ctx context.Context, platformName, accountID string) ([]plan.Game, error) {
+// listedGames lists the games on one account's lists, or with an empty id those
+// of every account of the platform, repeats included. A game the account skips
+// counts, the user knows about it. An account that is off or only collects
+// points mines no drops, so its lists don't.
+func (ro *roster) listedGames(ctx context.Context, platformName, accountID string) ([]plan.Game, error) {
 	var accounts []gen.Account
 	if accountID != "" {
 		a, err := ro.q.GetAccount(ctx, accountID)
@@ -477,7 +479,10 @@ func (ro *roster) minedGames(ctx context.Context, platformName, accountID string
 	}
 	var out []plan.Game
 	for _, a := range accounts {
-		list, err := ro.lists.Mined(ctx, a)
+		if a.Enabled == 0 || pointsModeOf(a) == platform.PointsOnly {
+			continue
+		}
+		list, err := ro.lists.Listed(ctx, a)
 		if err != nil {
 			return nil, err
 		}

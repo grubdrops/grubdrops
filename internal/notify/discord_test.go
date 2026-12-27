@@ -289,3 +289,9 @@ func TestDiscordWebhook_NoMentionWhenUnsetOrInvalid(t *testing.T) {
 		assert.False(t, hasAllowed, "case %d", i)
 	}
 }
+
+func TestBuildEmbed_PlayDropsEscapesRewardNames(t *testing.T) {
+	e := buildEmbed(EventPlayDrops, map[string]any{"game": "Rust", "title": "New drops: Rust", "msg": "[Hat](https://example.com) *x*"})
+	f := e["fields"].([]map[string]any)
+	assert.Equal(t, `\[Hat](https://example.com) \*x\*`, f[len(f)-1]["value"])
+}

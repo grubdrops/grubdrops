@@ -103,7 +103,7 @@ func discordSummary(embed map[string]any, r *SummaryReport) map[string]any {
 }
 
 // mdEscape escapes Discord markdown in text that is shown as is.
-var mdEscaper = strings.NewReplacer(`\`, `\\`, `*`, `\*`, `_`, `\_`, "`", "\\`", `~`, `\~`, `|`, `\|`, `>`, `\>`)
+var mdEscaper = strings.NewReplacer(`\`, `\\`, `*`, `\*`, `_`, `\_`, "`", "\\`", `~`, `\~`, `|`, `\|`, `>`, `\>`, `[`, `\[`)
 
 func mdEscape(s string) string { return mdEscaper.Replace(s) }
 

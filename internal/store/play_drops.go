@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/grubdrops/grubdrops/internal/steam"
@@ -109,11 +110,13 @@ func (s *PlayDrops) Config(ctx context.Context) (PlayDropsConfig, error) {
 		return PlayDropsConfig{MinHours: 1}, err
 	}
 	if len(row.KeyCipher) > 0 {
-		plain, err := s.C.Decrypt(row.KeyCipher)
-		if err != nil {
-			return row.PlayDropsConfig, err
+		// A changed master key must not lock the user out of these settings:
+		// they can then enter the Steam key again.
+		if plain, err := s.C.Decrypt(row.KeyCipher); err != nil {
+			slog.Warn("play drops: saved Steam key can't be decrypted, enter it again", "kind", "error", "err", err)
+		} else {
+			row.SteamKey = string(plain)
 		}
-		row.SteamKey = string(plain)
 	}
 	return row.PlayDropsConfig, nil
 }

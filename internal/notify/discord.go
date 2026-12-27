@@ -176,6 +176,9 @@ func buildEmbed(event Event, fields map[string]any) map[string]any {
 			add(label, fmt.Sprintf("`%d/%d min`\n%s", cur, req, progressBar(cur, req)), false)
 		}
 		if msg := str("msg"); msg != "" {
+			if event == EventPlayDrops {
+				msg = mdEscape(msg) // reward names, as the platform sent them
+			}
 			add("Detail", msg, false)
 		}
 		if len(ef) > 0 {

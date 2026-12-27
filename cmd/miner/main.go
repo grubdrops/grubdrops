@@ -550,7 +550,7 @@ func run(ctx context.Context) error {
 			})(ctx)
 			return one[0], err
 		},
-		Mined:       ro.minedGames,
+		Listed:      ro.listedGames,
 		AccountName: ro.lookupAccountName,
 		Hidden:      func(ctx context.Context) ([]store.HiddenGame, error) { return store.ListDiscoverHidden(ctx, q) },
 		Notifier:    notifier,

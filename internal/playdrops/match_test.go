@@ -54,6 +54,34 @@ func TestFind(t *testing.T) {
 	}
 }
 
+func TestFind_SequelsAndYears(t *testing.T) {
+	for _, c := range []struct {
+		played, drop string
+		want         bool
+	}{
+		{"Final Fantasy XIV", "FINAL FANTASY XIV Online", false},
+		{"Final Fantasy XIV Online", "Final Fantasy 14 Online", true},
+		{"Final Fantasy XI", "Final Fantasy XIV", false},
+		{"Final Fantasy XVI", "Final Fantasy XIV", false},
+		{"Final Fantasy XVI", "Final Fantasy XV", false},
+		{"Dragon Quest XI", "Dragon Quest X", false},
+		{"Dragon Quest X", "Dragon Quest X", true},
+		{"Mega Man X", "Mega Man 10", false},
+		{"Battlefield", "Battlefield V", false},
+		{"Battlefield V", "Battlefield 5", true},
+		{"Civilization V", "Civilization VI", false},
+		{"GTA V", "Grand Theft Auto V Legacy", true},
+		{"Rainbow Six Siege", "Rainbow Six Siege X", true},
+		{"Cyberpunk 2077", "Cyberpunk 2077: Ultimate Edition", true},
+		{"Sea of Thieves", "Sea of Thieves: 2026 Edition", true},
+	} {
+		for _, v := range [][2]string{{c.played, c.drop}, {c.drop, c.played}} {
+			_, ok := newMatcher([]Played{{Name: v[0]}}).find(v[1])
+			assert.Equal(t, c.want, ok, "%s, %s", v[0], v[1])
+		}
+	}
+}
+
 func TestFind_KeepsMostPlayedEdition(t *testing.T) {
 	m := newMatcher([]Played{{Name: "Skyrim", Minutes: 5}, {Name: "Skyrim Special Edition", Minutes: 900}})
 	p, ok := m.find("Skyrim")

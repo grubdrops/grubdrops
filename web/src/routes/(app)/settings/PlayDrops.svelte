@@ -12,6 +12,7 @@
 	import { t, tn } from '$lib/i18n/index.svelte';
 	import { getLive } from '$lib/live-context';
 	import { PLATFORMS } from '$lib/points';
+	import Hint from '$lib/components/Hint.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import NewPill from '$lib/components/NewPill.svelte';
 	import PlatformMark from '$lib/components/PlatformMark.svelte';
@@ -35,7 +36,11 @@
 	type Where = Platform | 'steam' | 'hours' | 'extra' | 'check';
 	let failed = $state<Where | null>(null);
 	let checking = $state(false);
+	/** Saves and checks under way: until they end, an empty list says nothing. */
+	let pending = $state(0);
 	const on = $derived(!!d && (d.twitch || d.kick));
+	/** A platform that is on couldn't be read; its own row says so. */
+	const unread = $derived(PLATFORMS.some((p) => d?.[p] && d.errors[p]));
 	const hours = $derived(d ? [...new Set([...HOURS, d.min_hours])].sort((a, b) => a - b) : HOURS);
 
 	// Saves run one after the other, so a slow answer can't undo a later one.
@@ -44,6 +49,7 @@
 	/** Saves, then checks for drops unless another save has started. */
 	async function run(change: () => Promise<PlayDrops>): Promise<void> {
 		const mine = ++saves;
+		pending++;
 		const job = queue.then(async () => {
 			d = await change();
 		});
@@ -52,6 +58,7 @@
 			await job;
 		} finally {
 			if (mine === saves) void check();
+			pending--;
 		}
 	}
 
@@ -61,6 +68,7 @@
 		const mine = ++checks;
 		// Only a check the user asked for shows as one.
 		if (refresh) checking = true;
+		pending++;
 		try {
 			const r = await api.checkPlayDrops(refresh);
 			// A save or check since then brings its own answer.
@@ -70,6 +78,7 @@
 			failed ??= 'check';
 		} finally {
 			if (refresh) checking = false;
+			pending--;
 		}
 	}
 
@@ -124,13 +133,26 @@
 			linking = false;
 		}
 	}
+	/** The Steam account whose removal waits for a yes. */
+	let removing = $state<string | null>(null);
+	async function askRemove(id: string): Promise<void> {
+		removing = id;
+		await tick();
+		document.getElementById(`rm-yes-${id}`)?.focus();
+	}
+	async function keepSteam(id: string): Promise<void> {
+		removing = null;
+		await tick();
+		document.getElementById(`rm-${id}`)?.focus();
+	}
 	async function removeSteam(id: string): Promise<void> {
+		removing = null;
 		await save('steam', () => api.unlinkSteam(id));
 		addBtn?.focus();
 	}
 	function formKey(e: KeyboardEvent): void {
 		if (e.key === 'Enter' && e.isTrusted) void link();
-		else if (e.key === 'Escape') close();
+		else if (e.key === 'Escape' && !linking) close();
 	}
 
 	const choices = (p: Platform): Account[] => live.accounts.filter((a) => a.platform === p);
@@ -142,14 +164,13 @@
 	async function addExtra(): Promise<void> {
 		const name = extra.trim();
 		if (name === '' || !d) return;
-		const list = d.extra;
-		if (await save('extra', () => api.savePlayDrops({ extra: [...list, name] }))) extra = '';
+		// The list is read when the save runs: one before it may have changed it.
+		if (await save('extra', () => api.savePlayDrops({ extra: [...(d?.extra ?? []), name] })) && extra.trim() === name) extra = '';
 		extraInput?.focus();
 	}
 	async function removeExtra(name: string): Promise<void> {
 		if (!d) return;
-		const list = d.extra;
-		await save('extra', () => api.savePlayDrops({ extra: list.filter((n) => n !== name) }));
+		await save('extra', () => api.savePlayDrops({ extra: (d?.extra ?? []).filter((n) => n !== name) }));
 		extraInput?.focus();
 	}
 
@@ -237,7 +258,7 @@
 				{/if}
 				{@render bad(p)}
 			</div>
-			<button type="button" class="sw" role="switch" aria-checked={d?.[p] ?? false} aria-labelledby="play-{p}" disabled={!d} onclick={() => save(p, () => api.savePlayDrops({ [p]: !d?.[p] }))}
+			<button type="button" class="sw" role="switch" aria-checked={d?.[p] ?? false} aria-labelledby="play-{p}" disabled={!d || linking} onclick={() => save(p, () => api.savePlayDrops({ [p]: !d?.[p] }))}
 			></button>
 		</div>
 	{/each}
@@ -255,14 +276,14 @@
 					<li>
 						<div class="lbl">
 							<a href="https://steamcommunity.com/profiles/{a.steam_id}" target="_blank" rel="noopener noreferrer">{a.name}</a>
-							<small>{t('play.counted', { used: formatInt(a.counted), all: formatInt(a.games) })}</small>
+							<small>{tn('play.counted', a.games, { used: formatInt(a.counted) })}</small>
 							{#if a.error}<small class="bad">{t(STEAM_ERR[a.error])}</small>{/if}
 						</div>
 						<div class="links">
 							{#each PLATFORMS as p (p)}
 								<label>
 									<PlatformMark platform={p} />
-									<select class="sel" aria-label="{t(LINK_LABEL[p])} {a.name}" value={linkOf(a[p], p)} onchange={(e) => pick(e, 'steam', linkOf(a[p], p), (v) => api.setSteam(a.steam_id, { [p]: v }))}>
+									<select class="sel" aria-label="{t(LINK_LABEL[p])} {a.name}" value={linkOf(a[p], p)} disabled={linking} onchange={(e) => pick(e, 'steam', linkOf(a[p], p), (v) => api.setSteam(a.steam_id, { [p]: v }))}>
 										<option value="">{t('play.link_any')}</option>
 										{#each choices(p) as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
 										<option value="none">{t('play.link_none')}</option>
@@ -270,7 +291,15 @@
 								</label>
 							{/each}
 						</div>
-						<button type="button" class="x" aria-label={t('welcome.remove_account', { name: a.name })} onclick={() => removeSteam(a.steam_id)}><Icon name="x" size={14} /></button>
+						<button type="button" class="x" class:gone={removing === a.steam_id} id="rm-{a.steam_id}" aria-label={t('welcome.remove_account', { name: a.name })} disabled={linking} onclick={() => askRemove(a.steam_id)}><Icon name="x" size={14} /></button>
+						{#if removing === a.steam_id}
+							<!-- svelte-ignore a11y_no_static_element_interactions -->
+							<div class="sure" onkeydown={(e) => e.key === 'Escape' && keepSteam(a.steam_id)}>
+								<small>{t(d.steam.length === 1 ? 'play.remove_last' : 'play.remove_steam', { name: a.name })}</small>
+								<button type="button" class="btn danger" id="rm-yes-{a.steam_id}" disabled={linking} onclick={() => removeSteam(a.steam_id)}>{t('accounts.remove_yes')}</button>
+								<button type="button" class="btn" onclick={() => keepSteam(a.steam_id)}>{t('accounts.cancel')}</button>
+							</div>
+						{/if}
 					</li>
 				{/each}
 			</ul>
@@ -280,18 +309,18 @@
 			<div class="two">
 				<div class="field">
 					<label for="steam-profile">{t('play.profile')}</label>
-					<input class="inp" id="steam-profile" name="steam-profile" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="steamcommunity.com/id/…" bind:value={profile} bind:this={profileInput} onkeydown={formKey} />
+					<input class="inp" id="steam-profile" name="steam-profile" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="steamcommunity.com/id/…" readonly={linking} bind:value={profile} bind:this={profileInput} onkeydown={formKey} />
 				</div>
 				<div class="field">
 					<label for="steam-key">{t('play.key')}</label>
-					<input class="inp masked" id="steam-key" name="steam-key" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore placeholder={d?.steam.length ? t('play.key_keep') : ''} bind:value={key} onkeydown={formKey} />
+					<input class="inp masked" id="steam-key" name="steam-key" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore placeholder={d?.steam.length ? t('play.key_keep') : ''} readonly={linking} bind:value={key} onkeydown={formKey} />
 				</div>
 			</div>
-			<p class="help">{t('play.steam_help')} <a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener noreferrer">{t('play.get_key')}</a></p>
+			<Hint text={t('play.steam_help')}><a href="https://steamcommunity.com/dev/apikey" target="_blank" rel="noopener noreferrer">{t('play.get_key')}</a></Hint>
 			{#if linkErr}<span class="feedback bad" role="alert">{linkErr}</span>{/if}
 			<div class="inline wrap">
 				<button type="button" class="btn" disabled={!canLink} onclick={link}>{linking ? t('play.checking') : t('settings.connect')}</button>
-				<button type="button" class="btn ghost" onclick={close}>{t('accounts.cancel')}</button>
+				<button type="button" class="btn ghost" disabled={linking} onclick={close}>{t('accounts.cancel')}</button>
 			</div>
 		{/if}
 	</div>
@@ -299,7 +328,7 @@
 	{#if d && d.steam.length > 0}
 		<div class="row">
 			<div class="lbl"><b id="play-hours">{t('play.min_hours')}</b><small>{t('play.min_hours_sub')}</small>{@render bad('hours')}</div>
-			<select class="sel" aria-labelledby="play-hours" value={d.min_hours} onchange={(e) => pick(e, 'hours', d?.min_hours ?? 1, (v) => api.savePlayDrops({ min_hours: Number(v) }))}>
+			<select class="sel" aria-labelledby="play-hours" value={d.min_hours} disabled={linking} onchange={(e) => pick(e, 'hours', d?.min_hours ?? 1, (v) => api.savePlayDrops({ min_hours: Number(v) }))}>
 				{#each hours as h (h)}<option value={h}>{h === 0 ? t('play.any') : tn('settings.n_hours', h)}</option>{/each}
 			</select>
 		</div>
@@ -309,15 +338,15 @@
 		<div class="field">
 			<label for="play-extra">{t('play.extra')}</label>
 			<div class="inline">
-				<input class="inp grow name" id="play-extra" name="play-extra" type="text" maxlength="100" autocomplete="off" placeholder={t('play.extra_ph')} disabled={!d} bind:value={extra} bind:this={extraInput} onkeydown={(e) => e.key === 'Enter' && e.isTrusted && addExtra()} />
-				<button type="button" class="btn" disabled={extra.trim() === ''} onclick={addExtra}>{t('force.add_btn')}</button>
+				<input class="inp grow name" id="play-extra" name="play-extra" type="text" maxlength="100" autocomplete="off" placeholder={t('play.extra_ph')} disabled={!d || linking} bind:value={extra} bind:this={extraInput} onkeydown={(e) => e.key === 'Enter' && e.isTrusted && addExtra()} />
+				<button type="button" class="btn" disabled={extra.trim() === '' || linking} onclick={addExtra}>{t('force.add_btn')}</button>
 			</div>
 			{@render bad('extra')}
 		</div>
 		{#if d && d.extra.length > 0}
 			<ul class="names" aria-label={t('play.extra')}>
-				{#each d.extra as n (n.toLowerCase())}
-					<li><span>{n}</span><button type="button" aria-label={t('welcome.remove', { game: n })} onclick={() => removeExtra(n)}><Icon name="x" size={13} /></button></li>
+				{#each d.extra as n (n)}
+					<li><span>{n}</span><button type="button" aria-label={t('welcome.remove', { game: n })} disabled={linking} onclick={() => removeExtra(n)}><Icon name="x" size={13} /></button></li>
 				{/each}
 			</ul>
 		{/if}
@@ -354,7 +383,9 @@
 							</li>
 						{/each}
 					</ul>
-				{:else if d.checked_at && !checking}
+				{:else if pending > 0}
+					<p class="help">{t('play.checking')}</p>
+				{:else if d.checked_at && !unread}
 					<p class="help">{t('play.live_none')}</p>
 				{/if}
 				{#if acted}
@@ -418,6 +449,29 @@
 	.steam .lbl {
 		flex: 1 1 160px;
 		font-size: 13px;
+	}
+	.sure {
+		display: flex;
+		flex: 1 1 100%;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 8px;
+		order: 2;
+		font-size: 12.5px;
+		overflow-wrap: anywhere;
+	}
+	.sure small {
+		flex: 1 1 160px;
+		min-width: 0;
+		font-size: inherit;
+	}
+	/* Keeps its place, so the selects don't move. */
+	.gone {
+		visibility: hidden;
+	}
+	.btn.danger {
+		color: var(--red);
 	}
 	.links {
 		display: flex;
@@ -605,6 +659,9 @@
 		}
 		.links label {
 			flex: 1 1 200px;
+		}
+		.sure small {
+			flex-basis: 100%;
 		}
 		.links .sel {
 			flex: 1;

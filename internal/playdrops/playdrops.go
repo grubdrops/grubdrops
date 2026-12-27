@@ -59,9 +59,10 @@ type Service struct {
 	Catalog func(ctx context.Context, platform string) ([]platform.Campaign, error)
 	// Details completes a listed campaign with its rewards.
 	Details func(ctx context.Context, c platform.Campaign) (platform.Campaign, error)
-	// Mined lists the games one account mines, or with an empty id the games
-	// every enabled account of the platform mines.
-	Mined func(ctx context.Context, platform, accountID string) ([]plan.Game, error)
+	// Listed lists the games on one account's lists, those it skips included, or
+	// with an empty id those of every account of the platform. An account that
+	// mines no drops lists none.
+	Listed func(ctx context.Context, platform, accountID string) ([]plan.Game, error)
 	// AccountName names an account; ok is false when it is gone.
 	AccountName func(ctx context.Context, id string) (name string, ok bool, err error)
 	// Hidden lists the games hidden from Discover, which stay silent here too.
@@ -192,14 +193,19 @@ func (s *Service) ConnectSteam(ctx context.Context, profile, key string) error {
 	})
 }
 
-// DisconnectSteam forgets a Steam account, and the key with the last one.
+// DisconnectSteam forgets a Steam account and its games, and the key with the last one.
 func (s *Service) DisconnectSteam(ctx context.Context, id string) error {
 	return s.Update(ctx, func(c *store.PlayDropsConfig) error {
 		c.Steam = slices.DeleteFunc(c.Steam, func(a store.SteamAccount) bool { return a.ID == id })
 		if len(c.Steam) == 0 {
 			c.SteamKey = ""
 		}
-		return nil
+		libs, err := s.Store.Libraries(ctx)
+		if err != nil {
+			return err
+		}
+		delete(libs, id)
+		return s.Store.SetLibraries(ctx, libs)
 	})
 }
 
@@ -265,6 +271,7 @@ func (s *Service) check(ctx context.Context, refresh bool) (fresh []Match, stale
 	if err != nil {
 		return nil, false, err
 	}
+	prior := maps.Clone(seen)
 	seeded := map[string]bool{}
 	maps.Copy(seeded, cfg.Seeded)
 	for _, p := range Platforms {
@@ -281,34 +288,37 @@ func (s *Service) check(ctx context.Context, refresh bool) (fresh []Match, stale
 			return nil, false, err
 		}
 		for _, c := range camps {
-			if !live(c, st.At) || hidden[store.DiscoverKey(c.Game)] {
+			if !live(c, st.At) {
 				continue
 			}
 			named := false
 			for _, t := range targets {
 				// The targets with an account come first. One that takes the
 				// drop makes the alert for any account a repeat.
-				if t.id == "" && named {
-					continue
-				}
 				pl, ok := t.played.find(c.Game)
 				if !ok {
 					continue
 				}
-				if _, ok := plan.Match(t.mined, c.Game); ok {
+				// Recorded before the checks below, so a campaign that was
+				// hidden or on a list is not new once it no longer is.
+				id := p + ":" + c.ID
+				if t.id != "" {
+					id += ":" + t.id
+				}
+				known := handled(prior, id)
+				seen[id] = st.At.Unix()
+				if hidden[store.DiscoverKey(c.Game)] || (t.id == "" && named) {
+					continue
+				}
+				if _, ok := plan.Match(t.listed, c.Game); ok {
 					continue
 				}
 				named = named || t.id != ""
 				hit := Match{Campaign: c, Played: pl, AccountID: t.id, AccountName: t.name}
 				st.Matches = append(st.Matches, hit)
-				id := p + ":" + c.ID
-				if t.id != "" {
-					id += ":" + t.id
-				}
-				if _, ok := seen[id]; !ok && cfg.Seeded[p] {
+				if !known && cfg.Seeded[p] {
 					fresh = append(fresh, hit)
 				}
-				seen[id] = st.At.Unix()
 			}
 		}
 		seeded[p] = true
@@ -335,6 +345,20 @@ func (s *Service) check(ctx context.Context, refresh bool) (fresh []Match, stale
 	}
 	s.last = st
 	return fresh, false, nil
+}
+
+// handled reports whether a campaign was seen before. One seen for an account
+// counts for any account too: that is what a link to a removed account becomes.
+func handled(seen map[string]int64, id string) bool {
+	if _, ok := seen[id]; ok {
+		return true
+	}
+	for k := range seen {
+		if strings.HasPrefix(k, id+":") {
+			return true
+		}
+	}
+	return false
 }
 
 // steamReads is how many Steam accounts are read at once.
@@ -396,7 +420,7 @@ func (s *Service) libraries(ctx context.Context, cfg store.PlayDropsConfig, refr
 type target struct {
 	id, name string // empty = any account
 	played   matcher
-	mined    []plan.Game
+	listed   []plan.Game
 }
 
 // targets groups the played games by the account they are for, any account
@@ -430,11 +454,11 @@ func (s *Service) targets(ctx context.Context, p string, cfg store.PlayDropsConf
 	}
 	var out []target
 	for _, id := range slices.SortedFunc(maps.Keys(games), func(a, b string) int { return cmp.Compare(b, a) }) {
-		mined, err := s.Mined(ctx, p, id)
+		listed, err := s.Listed(ctx, p, id)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, target{id: id, name: names[id], played: newMatcher(games[id]), mined: mined})
+		out = append(out, target{id: id, name: names[id], played: newMatcher(games[id]), listed: listed})
 	}
 	return out, nil
 }

@@ -50,7 +50,7 @@ func newPlayDropsEnv(t *testing.T, steamBody *string) (*settingsEnv, *gen.Querie
 			return []platform.Campaign{{ID: "1", Platform: p, Game: "Rust", Name: "Rust drops", Status: "active"}}, nil
 		},
 		Details:     func(_ context.Context, c platform.Campaign) (platform.Campaign, error) { return c, nil },
-		Mined:       func(context.Context, string, string) ([]plan.Game, error) { return nil, nil },
+		Listed:      func(context.Context, string, string) ([]plan.Game, error) { return nil, nil },
 		AccountName: func(context.Context, string) (string, bool, error) { return "Main", true, nil },
 		Hidden:      func(context.Context) ([]store.HiddenGame, error) { return nil, nil },
 		Notifier:    &fakeNotify{}, Lang: func(context.Context) string { return "en" },
