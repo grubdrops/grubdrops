@@ -2,6 +2,7 @@ package notify
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -237,10 +238,7 @@ func buildTelegramText(event Event, fields map[string]any) string {
 	game := str("game")
 	drop := str("drop")
 	if game != "" || drop != "" {
-		title := drop
-		if title == "" {
-			title = titleFor(event)
-		}
+		title := cmp.Or(drop, str("title"), titleFor(event))
 		line("<b>" + esc(title) + "</b>")
 		if game != "" {
 			name := game

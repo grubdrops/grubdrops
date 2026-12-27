@@ -25,6 +25,10 @@ const (
 	// account_label, code, redeem_url and expires. The code is a secret:
 	// notifiers send it but never log it.
 	EventRewardCode Event = "reward_code"
+	// EventPlayDrops is a new drop for a game the user plays but no account
+	// mines. The fields carry title, game, platform, campaign,
+	// image and msg (the rewards).
+	EventPlayDrops Event = "play_drops"
 )
 
 // SecretFields are field names whose values must never be written to logs.

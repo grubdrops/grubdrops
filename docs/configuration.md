@@ -55,7 +55,8 @@ Settings, Notifications, JSON webhook posts each event to your URL as JSON:
 }
 ```
 
-- `event` is `claim`, `progress`, `auth`, `error`, `canary`, `summary`, `reward_code` or `test`.
+- `event` is `claim`, `progress`, `auth`, `error`, `canary`, `summary`, `reward_code`,
+  `play_drops` or `test`.
 - `alert` is true for a problem to act on.
 - `data` holds the event's own fields, so they differ per event. A `reward_code` event carries the code itself.
 

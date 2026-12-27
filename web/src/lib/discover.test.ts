@@ -5,6 +5,7 @@ import {
 	gameSlug,
 	groupByGame,
 	groupUpcoming,
+	gameKey,
 	isAdded,
 	isUpcoming,
 	longestDrop,
@@ -31,6 +32,13 @@ describe('gameSlug', () => {
 		expect(gameSlug('Counter-Strike 2')).toBe('counter-strike-2');
 		expect(gameSlug("Tom's Game!!")).toBe('toms-game');
 		expect(gameSlug('  _Rust_ ')).toBe('rust');
+	});
+});
+
+describe('gameKey', () => {
+	it('falls back to the name when it has no slug', () => {
+		expect(gameKey('Apex Legends')).toBe('apex-legends');
+		expect(gameKey(' 黑神话  悟空 ')).toBe('黑神话 悟空');
 	});
 });
 

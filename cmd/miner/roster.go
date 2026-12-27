@@ -447,11 +447,53 @@ func (ro *roster) gamesFor(ctx context.Context, a gen.Account) []plan.Game {
 	if err != nil {
 		ro.log().Error("load games failed", "kind", "error", "account", a.ID, "list", a.ListID.String, "err", err)
 	}
+	return planGames(list)
+}
+
+func planGames(list []store.ChosenGame) []plan.Game {
 	games := make([]plan.Game, 0, len(list))
 	for _, g := range list {
 		games = append(games, plan.Game{Name: g.Name, Slug: g.Slug, TwitchName: g.TwitchName})
 	}
 	return games
+}
+
+// minedGames lists the games one account mines, or with an empty id the games
+// every enabled account of the platform mines, repeats included.
+func (ro *roster) minedGames(ctx context.Context, platformName, accountID string) ([]plan.Game, error) {
+	var accounts []gen.Account
+	if accountID != "" {
+		a, err := ro.q.GetAccount(ctx, accountID)
+		if err != nil {
+			return nil, err
+		}
+		accounts = []gen.Account{a}
+	} else {
+		all, err := ro.q.ListEnabledAccounts(ctx)
+		if err != nil {
+			return nil, err
+		}
+		accounts = slices.DeleteFunc(all, func(a gen.Account) bool { return a.Platform != platformName })
+	}
+	var out []plan.Game
+	for _, a := range accounts {
+		list, err := ro.lists.Mined(ctx, a)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, planGames(list)...)
+	}
+	return out, nil
+}
+
+// lookupAccountName is an account's name as the UI shows it; ok is false when the
+// account is gone.
+func (ro *roster) lookupAccountName(ctx context.Context, id string) (name string, ok bool, err error) {
+	a, err := ro.q.GetAccount(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return store.AccountName(a), err == nil, err
 }
 
 // progressNotifyStepPct fires progress notifications at start, 50% and 100%,

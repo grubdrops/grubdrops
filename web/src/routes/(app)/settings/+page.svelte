@@ -3,7 +3,7 @@
 	import { beforeNavigate, replaceState } from '$app/navigation';
 	import { advanced, syncAdvanced } from '$lib/advanced.svelte';
 	import { api } from '$lib/app';
-	import type { Platform, Settings, SettingsPatch } from '$lib/api/types';
+	import type { Platform, PlayDrops, Settings, SettingsPatch } from '$lib/api/types';
 	import { Autosave, type Phase } from '$lib/autosave';
 	import CountdownToast from '$lib/components/CountdownToast.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -30,6 +30,7 @@
 	const DOT_TEXT = { warn: 'settings.dot_warn', bad: 'settings.dot_bad' } as const;
 
 	let s = $state<Settings | null>(null);
+	let play = $state<PlayDrops | null>(null);
 	let errs = $state<Record<string, boolean>>({});
 	let active = $state<Section>(sectionFromHash(typeof location === 'undefined' ? '' : location.hash));
 
@@ -105,9 +106,10 @@
 	let holdUntil = 0;
 
 	onMount(() => {
-		api
-			.settings()
-			.then(async (b) => {
+		// Together, so Notifications shows at its full height at once.
+		Promise.all([api.settings(), api.playDrops().catch(() => null)])
+			.then(async ([b, p]) => {
+				play = p;
 				s = b;
 				await tick();
 				if (location.hash) holdUntil = Date.now() + 800;
@@ -208,7 +210,7 @@
 			<Accounts />
 			{#if s}<Engine {s} {save} {errs} {auto} />{:else}<section class="set" id="engine"></section>{/if}
 			{#if s}<Experimental {s} {save} {errs} />{:else}<section class="set" id="experimental"></section>{/if}
-			{#if s}<Notifications {s} {save} {errs} {auto} />{:else}<section class="set" id="notifications"></section>{/if}
+			{#if s}<Notifications {s} {play} {save} {errs} {auto} />{:else}<section class="set" id="notifications"></section>{/if}
 			{#if s}<Health {s} {save} {errs} bind:failing={canaryFailing} />{:else}<Health bind:failing={canaryFailing} />{/if}
 			{#if s}<Updates {s} {save} {errs} />{:else}<section class="set" id="updates"></section>{/if}
 			{#if s}<Password {s} {save} {errs} />{:else}<Password />{/if}

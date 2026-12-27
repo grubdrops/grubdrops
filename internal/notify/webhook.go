@@ -17,8 +17,8 @@ type Webhook struct {
 
 // WebhookPayload is the JSON body. Fields are only ever added to it.
 type WebhookPayload struct {
-	// Event is claim, progress, auth, error, canary, summary, reward_code or
-	// test.
+	// Event is claim, progress, auth, error, canary, summary, reward_code,
+	// play_drops or test.
 	Event Event `json:"event"`
 	// Alert is true for a problem to act on.
 	Alert bool `json:"alert"`

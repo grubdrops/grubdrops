@@ -116,6 +116,7 @@ describe('bellTarget', () => {
 		expect(bellTarget(note(1, { kind: 'error' })).href).toBe('/settings#health');
 		expect(bellTarget(note(1, { kind: 'claim' })).href).toBe('/inventory');
 		expect(bellTarget(note(1, { kind: 'reward_code' })).href).toBe('/inventory');
+		expect(bellTarget(note(1, { kind: 'play_drops' })).href).toBe('/discover');
 		expect(bellTarget(note(1, { kind: 'reward_reminder' })).href).toBe('/inventory');
 	});
 });
@@ -131,6 +132,7 @@ describe('bellLine', () => {
 		expect(bellLine(note(1, { kind: 'canary', platform: 'kick' }))).toBe('Kick watch check failed');
 		expect(bellLine(note(1, { kind: 'canary', platform: '' }))).toBe('Watch check failed');
 		expect(bellLine(note(1, { kind: 'reward_code' }))).toBe('New code: Cape');
+		expect(bellLine(note(1, { kind: 'play_drops', title: 'Rust' }))).toBe('New drops: Rust');
 		expect(bellLine(note(1, { kind: 'reward_reminder' }))).toBe('Code expires soon: Cape');
 		expect(bellLine(note(1, { kind: 'daily_reward', title: 'Gold (rare)' }))).toBe('Kick daily reward: Gold (rare)');
 		expect(bellLine(note(1, { kind: 'daily_reward', title: '' }))).toBe('Kick daily reward claimed');
@@ -154,6 +156,7 @@ describe('bell tabs', () => {
 		['claim', 'claims'],
 		['daily_reward', 'claims'],
 		['reward_code', 'claims'],
+		['play_drops', 'alerts'],
 		['reward_reminder', 'claims'],
 		['needs_link', 'alerts'],
 		['auth', 'alerts'],

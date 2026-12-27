@@ -149,7 +149,7 @@ func discoverView(snap discover.Snapshot, svc *discover.Service, chosenArt map[s
 	for name, res := range snap.Results {
 		p := discoverPlatformJSON{OK: res.Err == nil, Error: discover.ErrCode(res.Err)}
 		for _, c := range res.Campaigns {
-			if campaignUpcoming(c, now) {
+			if c.Upcoming(now) {
 				p.Upcoming++
 			} else {
 				p.Count++
@@ -166,7 +166,7 @@ func discoverView(snap discover.Snapshot, svc *discover.Service, chosenArt map[s
 	for _, res := range snap.Results {
 		for _, c := range res.Campaigns {
 			cj := discoverCampaign(c, art)
-			if campaignUpcoming(c, now) {
+			if c.Upcoming(now) {
 				cj.Upcoming = true
 				out.Upcoming = append(out.Upcoming, cj)
 			} else {
@@ -203,16 +203,6 @@ func derefStr(s *string) string {
 		return ""
 	}
 	return *s
-}
-
-// campaignUpcoming reports whether c has not started at now. The start time
-// decides, so a cached catalog turns a campaign live on time; with no start
-// time the platform's status does.
-func campaignUpcoming(c platform.Campaign, now time.Time) bool {
-	if !c.StartsAt.IsZero() {
-		return c.StartsAt.After(now)
-	}
-	return c.Status == "upcoming"
 }
 
 // twitchArtBySlug maps each Twitch game in snap, by gameslug.Slug of its

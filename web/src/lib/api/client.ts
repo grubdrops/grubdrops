@@ -25,6 +25,8 @@ import type {
 	NotificationsResp,
 	Overview,
 	Platform,
+	PlayDrops,
+	PlayDropsPatch,
 	PointsMode,
 	PointsResp,
 	RewardCode,
@@ -148,6 +150,17 @@ export interface Api {
 	settings(): Promise<Settings>;
 	/** keepalive: the request outlives a page that is closing. */
 	saveSettings(p: SettingsPatch, keepalive?: boolean): Promise<Settings>;
+	/** Drops of games the user plays but no account mines, as of the last check. */
+	playDrops(): Promise<PlayDrops>;
+	savePlayDrops(p: PlayDropsPatch): Promise<PlayDrops>;
+	/** Connects a Steam account: 400 bad_key, not_found or private, 409 too_many. An empty key keeps the saved one. */
+	linkSteam(profile: string, key: string): Promise<PlayDrops>;
+	/** Sets which account the games are for; see PlayDropsSteam. */
+	setSteam(steamId: string, p: { twitch?: string; kick?: string }): Promise<PlayDrops>;
+	/** Removing the last one also deletes the key. */
+	unlinkSteam(steamId: string): Promise<PlayDrops>;
+	/** Looks for drops now; refresh also reads the Steam games again. */
+	checkPlayDrops(refresh?: boolean): Promise<PlayDrops>;
 	notifyTest(target?: 'discord' | 'telegram' | 'webhook' | 'ntfy'): Promise<void>;
 	/** Fetches Twitch through the proxy; an empty url or the hint tests the saved one. */
 	proxyTest(url: string): Promise<{ status: number; ms: number }>;
@@ -359,6 +372,12 @@ export function createClient(opts: ClientOpts): Api {
 		deleteList: (id) => send('DELETE', `/api/lists/${enc(id)}`) as Promise<void>,
 		settings: () => get('/api/settings'),
 		saveSettings: (p, keepalive = false) => send('PUT', '/api/settings', p, true, false, keepalive) as Promise<Settings>,
+		playDrops: () => get('/api/play-drops'),
+		savePlayDrops: (p) => send('PUT', '/api/play-drops', p) as Promise<PlayDrops>,
+		linkSteam: (profile, key) => post('/api/play-drops/steam', { profile, key }),
+		setSteam: (steamId, p) => send('PUT', `/api/play-drops/steam/${enc(steamId)}`, p) as Promise<PlayDrops>,
+		unlinkSteam: (steamId) => send('DELETE', `/api/play-drops/steam/${enc(steamId)}`) as Promise<PlayDrops>,
+		checkPlayDrops: (refresh = false) => post(`/api/play-drops/check${refresh ? '?refresh=1' : ''}`),
 		notifyTest: (target) => post(`/api/settings/notify-test${target ? `?target=${target}` : ''}`),
 		proxyTest: (url) => post('/api/settings/proxy-test', { url }),
 		changePassword: (current, next) => post('/api/settings/password', { current, new: next }),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameList, ListGame } from '$lib/api/types';
 import { ApiError } from '$lib/api/client';
-import { addToLists, listOptions, SHARED_ID } from './add-to-lists';
+import { addToLists, homeList, listOptions, SHARED_ID } from './add-to-lists';
 
 const list = (id: string, name: string, games: ListGame[] = []): GameList => ({ id, name, games }) as GameList;
 
@@ -17,6 +17,20 @@ describe('listOptions', () => {
 	});
 	it('dims Shared when the game is chosen', () => {
 		expect(listOptions([], [], { id: '1', name: 'Rust' }, true)[0].already).toBe(true);
+	});
+});
+
+describe('homeList', () => {
+	const acc = (id: string, platform: 'twitch' | 'kick', list_id: string | null, enabled = true) => ({ id, platform, list_id, enabled });
+	const all = [acc('t', 'twitch', null), acc('k1', 'kick', 'a'), acc('k2', 'kick', 'b'), acc('off', 'kick', null, false)];
+	it('is the list the account mines', () => {
+		expect(homeList(all, 'kick', 'k2')).toBe('b');
+		expect(homeList(all, 'twitch', 't')).toBe(SHARED_ID);
+	});
+	it('for any account is one an enabled account mines', () => {
+		expect(homeList(all, 'kick', '')).toBe('a');
+		expect(homeList([...all, acc('k3', 'kick', null)], 'kick', '')).toBe(SHARED_ID);
+		expect(homeList([], 'kick', '')).toBe(SHARED_ID);
 	});
 });
 

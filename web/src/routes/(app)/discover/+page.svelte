@@ -3,7 +3,7 @@
 	import { replaceState } from '$app/navigation';
 	import { api } from '$lib/app';
 	import type { DiscoverCampaign, DiscoverResp, HiddenGame, Platform, RewardType } from '$lib/api/types';
-	import { addToLists } from '$lib/add-to-lists';
+	import { addToLists, tookIt } from '$lib/add-to-lists';
 	import AddToLists from '$lib/components/AddToLists.svelte';
 	import BoxArt from '$lib/components/BoxArt.svelte';
 	import CampaignDrawer, { type CampaignTarget } from '$lib/components/CampaignDrawer.svelte';
@@ -110,7 +110,7 @@
 		let ok = false;
 		try {
 			const r = await addToLists(api, live.lists, { id: '', name }, ids);
-			const done = [...(r.shared ? [t('games.shared_short')] : []), ...r.done];
+			const done = tookIt(r, t('games.shared_short'));
 			ok = done.length > 0;
 			if (ok) addedMsg = { name, text: t('games.added_to', { game: r.game.name, lists: done.join(', ') }) };
 			if (r.missed.length > 0) listFailed = { name, text: t('games.add_to_failed', { lists: r.missed.join(', ') }) };

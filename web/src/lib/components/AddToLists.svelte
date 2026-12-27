@@ -6,7 +6,7 @@
 	import { getLive } from '$lib/live-context';
 
 	/**
-	 * The add control for a game: a button that adds it to Shared, and, when named lists exist, a caret
+	 * The add control for a game: a button that adds it to one list, and, when named lists exist, a caret
 	 * that opens a picker for any mix of lists. onadd does the adding and resolves true when it took,
 	 * which closes the picker.
 	 */
@@ -15,6 +15,7 @@
 		onShared,
 		label,
 		disabled = false,
+		main = SHARED_ID,
 		onadd
 	}: {
 		game: ListGame;
@@ -23,6 +24,8 @@
 		/** The Add button's text; null leaves only the caret. */
 		label: string | null;
 		disabled?: boolean;
+		/** The list the button adds to. */
+		main?: string;
 		onadd: (ids: string[]) => Promise<boolean>;
 	} = $props();
 
@@ -34,11 +37,12 @@
 	// Nudge that keeps the picker inside the viewport on a narrow screen.
 	let shift = $state(0);
 	const opts = $derived(listOptions(live.lists, live.accounts, game, onShared));
+	const onMain = $derived(opts.some((o) => o.id === main && o.already));
 
 	async function toggle(): Promise<void> {
 		open = !open;
 		if (!open) return;
-		picked = onShared ? [] : [SHARED_ID];
+		picked = onMain ? [] : [main];
 		shift = 0;
 		await tick();
 		if (pop) {
@@ -62,7 +66,7 @@
 	<span class="wrap">
 		<span class="split">
 			{#if label !== null}
-				<button type="button" class="add-btn" disabled={disabled || onShared} onclick={() => onadd([SHARED_ID])}>{label}</button>
+				<button type="button" class="add-btn" disabled={disabled || onMain} onclick={() => onadd([main])}>{label}</button>
 			{/if}
 			{#if live.lists.length > 0}
 				<button
@@ -111,6 +115,10 @@
 	.split {
 		display: flex;
 	}
+	/* A page can match the buttons to the ones beside them. */
+	.split .add-btn {
+		min-height: var(--add-height, auto);
+	}
 	.add-btn {
 		font-size: 12.5px;
 		font-weight: 500;
@@ -125,6 +133,9 @@
 	.add-btn:hover:not(:disabled) {
 		border-color: var(--accent);
 		color: var(--accent);
+	}
+	.add-btn:active:not(:disabled) {
+		background: var(--surface-3);
 	}
 	.add-btn:disabled {
 		color: var(--t2);

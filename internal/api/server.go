@@ -22,6 +22,7 @@ import (
 	"github.com/grubdrops/grubdrops/internal/discover"
 	mlog "github.com/grubdrops/grubdrops/internal/log"
 	"github.com/grubdrops/grubdrops/internal/platform"
+	"github.com/grubdrops/grubdrops/internal/playdrops"
 	"github.com/grubdrops/grubdrops/internal/store"
 	"github.com/grubdrops/grubdrops/internal/store/gen"
 	"github.com/grubdrops/grubdrops/internal/update"
@@ -84,6 +85,8 @@ type Deps struct {
 
 	// RewardCodes: Twitch reward codes, decrypted for the admin. Nil serves 503.
 	RewardCodes *store.RewardCodes
+	// PlayDrops: alerts to drops of games the user plays. Nil serves 503.
+	PlayDrops *playdrops.Service
 
 	// NeedsLink: completed drops refused for a missing game account link.
 	// Nil serves 503.
@@ -210,6 +213,7 @@ func (s *server) routesProtected(r chi.Router) {
 	s.routesClaims(r)
 	s.routesAccounts(r)
 	s.routesSettings(r)
+	s.routesPlayDrops(r)
 	s.routesHealth(r)
 	s.routesAdmin(r)
 }

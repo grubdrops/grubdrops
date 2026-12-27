@@ -37,8 +37,10 @@ import (
 	"github.com/grubdrops/grubdrops/internal/platform"
 	"github.com/grubdrops/grubdrops/internal/platform/kick"
 	"github.com/grubdrops/grubdrops/internal/platform/twitch"
+	"github.com/grubdrops/grubdrops/internal/playdrops"
 	"github.com/grubdrops/grubdrops/internal/points"
 	"github.com/grubdrops/grubdrops/internal/runner"
+	"github.com/grubdrops/grubdrops/internal/steam"
 	"github.com/grubdrops/grubdrops/internal/store"
 	"github.com/grubdrops/grubdrops/internal/store/gen"
 	"github.com/grubdrops/grubdrops/internal/summary"
@@ -299,6 +301,8 @@ func run(ctx context.Context) error {
 			notify.EventSummary:    dailySummary,
 			notify.EventState:      false,
 			notify.EventRewardCode: rewardCodesOn,
+			// Its own switches decide whether one is sent at all.
+			notify.EventPlayDrops: true,
 			// Manual "send test" always delivers, regardless of toggles.
 			notify.EventTest: true,
 		}}
@@ -450,11 +454,12 @@ func run(ctx context.Context) error {
 	}
 	defer discoverTwitch.Close()
 	// Its cache also feeds the experimental catalog share with TV accounts.
+	kickSource := discover.Source{Platform: "kick", Timeout: 30 * time.Second,
+		Fetch: discover.KickFetcher(q.ListAllAccounts, sessions.Get, kickBackend.Catalog)}
 	discoverSvc := discover.New(
 		discover.Source{Platform: "twitch", Timeout: 60 * time.Second,
 			Fetch: discover.TwitchFetcher(q.ListAllAccounts, sessions.Get, discoverTwitch.Catalog)},
-		discover.Source{Platform: "kick", Timeout: 30 * time.Second,
-			Fetch: discover.KickFetcher(q.ListAllAccounts, sessions.Get, kickBackend.Catalog)},
+		kickSource,
 	)
 
 	collector := collect.New(db, q)
@@ -518,6 +523,40 @@ func run(ctx context.Context) error {
 	rewardCodes := store.NewRewardCodes(q, cryptor)
 	rewardPoller := ro.newRewardPoller(rewardCodes, settingsStore, notifier, bell, displayZone.Location)
 	bg.Go(func() { rewardPoller.Run(ctx) })
+
+	// Drops for games the user plays but no account mines. Contacts nobody
+	// while both of its switches are off.
+	// Each platform has its own cache, so one switch never reads the other
+	// platform, and Twitch is listed without a details request per campaign.
+	playCatalogs := map[string]*discover.Service{
+		"twitch": discover.New(discover.Source{Platform: "twitch", Timeout: 60 * time.Second,
+			Fetch: discover.TwitchFetcher(q.ListAllAccounts, sessions.Get, discoverTwitch.CatalogList)}),
+		"kick": discover.New(kickSource),
+	}
+	playDrops := &playdrops.Service{
+		Store: store.NewPlayDrops(q, cryptor),
+		Steam: steam.New(proxyTransport),
+		Catalog: func(ctx context.Context, p string) ([]platform.Campaign, error) {
+			return playCatalogs[p].Campaigns(ctx, p)
+		},
+		Details: func(ctx context.Context, c platform.Campaign) (platform.Campaign, error) {
+			if c.Platform != "twitch" {
+				return c, nil
+			}
+			one := []platform.Campaign{c}
+			_, err := discover.TwitchFetcher(q.ListAllAccounts, sessions.Get, func(ctx context.Context, s platform.Session) ([]platform.Campaign, error) {
+				discoverTwitch.CatalogDetails(ctx, s, one)
+				return one, nil
+			})(ctx)
+			return one[0], err
+		},
+		Mined:       ro.minedGames,
+		AccountName: ro.lookupAccountName,
+		Hidden:      func(ctx context.Context) ([]store.HiddenGame, error) { return store.ListDiscoverHidden(ctx, q) },
+		Notifier:    notifier,
+		Lang:        func(context.Context) string { return ro.uiLanguage() },
+	}
+	bg.Go(func() { playDrops.Run(ctx, playdrops.DefaultEvery) })
 
 	// Now that the initial Reload has registered every enabled Kick account's
 	// sidecar, sweep away any auto-created (grubdrops.managed=true) browser
@@ -639,6 +678,7 @@ func run(ctx context.Context) error {
 		PointsEvery:    points.DefaultEvery,
 		PointsRefresh:  pointsRefresher.RefreshNow,
 		RewardCodes:    rewardCodes,
+		PlayDrops:      playDrops,
 		NeedsLink:      collector.NeedsLink,
 		Feed:           feedStore,
 		LookupCategory: ro.lookupCategory,

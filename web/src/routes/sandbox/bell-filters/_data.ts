@@ -80,7 +80,8 @@ const TAB_OF: Record<NotificationKind, Exclude<Tab, 'all'>> = {
 	auth: 'alerts',
 	auth_ok: 'alerts',
 	error: 'alerts',
-	canary: 'alerts'
+	canary: 'alerts',
+	play_drops: 'alerts'
 };
 
 export const inTab = (n: AppNotification, tab: Tab): boolean => tab === 'all' || TAB_OF[n.kind] === tab;
@@ -106,7 +107,8 @@ export const CHIP_OF: Record<NotificationKind, Chip> = {
 	error: 'errors',
 	canary: 'errors',
 	reward_code: 'codes',
-	reward_reminder: 'codes'
+	reward_reminder: 'codes',
+	play_drops: 'claims'
 };
 
 // ---- v3: collapse repeated needs-link rows ----

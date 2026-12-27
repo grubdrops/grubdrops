@@ -648,6 +648,55 @@ export interface ApiErrorBody {
 	retry_after_sec?: number;
 }
 
+/** Alerts to drops of games the user plays but no account mines. */
+export interface PlayDrops {
+	twitch: boolean;
+	kick: boolean;
+	/** Playtime a Steam game needs to count. */
+	min_hours: number;
+	/** Games played outside Steam. */
+	extra: string[];
+	steam: PlayDropsSteam[];
+	/** null until the first check since the miner started. */
+	checked_at: string | null;
+	errors: Partial<Record<Platform, 'needs_android' | 'timeout' | 'failed'>>;
+	matches: PlayDropsMatch[];
+}
+
+/** One connected Steam account. */
+export interface PlayDropsSteam {
+	steam_id: string;
+	name: string;
+	/** The account its games are for: an account id, "none", or "" for any account. */
+	twitch: string;
+	kick: string;
+	/** Games on the profile, and those with enough playtime. */
+	games: number;
+	counted: number;
+	error: '' | 'bad_key' | 'not_found' | 'private' | 'unavailable';
+}
+
+/** A live campaign of a played game. */
+export interface PlayDropsMatch {
+	/** The campaign's id. */
+	id: string;
+	platform: Platform;
+	game: string;
+	campaign: string;
+	/** The game's name on Steam or in extra. */
+	played_as: string;
+	hours: number;
+	/** The Steam account that plays it; empty for one from extra. */
+	steam_name: string;
+	/** Where to link the game account; empty: no need to. */
+	link_url: string;
+	/** The account it is for; empty: any. */
+	account_id: string;
+	account_name: string;
+}
+
+export type PlayDropsPatch = Partial<Pick<PlayDrops, 'twitch' | 'kick' | 'min_hours' | 'extra'>>;
+
 /** What a bell feed row is about; picks its icon, line and click target. */
 export type NotificationKind =
 	| 'claim'
@@ -658,7 +707,8 @@ export type NotificationKind =
 	| 'canary'
 	| 'reward_code'
 	| 'reward_reminder'
-	| 'daily_reward';
+	| 'daily_reward'
+	| 'play_drops';
 
 /** One row of the bell feed. */
 export interface AppNotification {
