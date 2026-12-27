@@ -6,6 +6,7 @@
 	import { linkErrorKey, matchParts, suggestions } from '$lib/games';
 	import { t } from '$lib/i18n/index.svelte';
 	import { getLive } from '$lib/live-context';
+	import NewPill from '$lib/components/NewPill.svelte';
 	import GameFilter from './GameFilter.svelte';
 
 	/**
@@ -179,7 +180,7 @@
 		<GameFilter bind:q={filter} shown={rows.length} total={games.length}>
 			{#if mainRows.length > 0}{@render list(mainRows)}{/if}
 			{#if apartRows.length > 0}
-				<h3 class="xh" class:first={mainRows.length === 0}>{t('games.skipped_h')}</h3>
+				<h3 class="xh" class:first={mainRows.length === 0}>{t('games.skipped_h')}<NewPill since="2.7" /></h3>
 				{@render list(apartRows)}
 			{/if}
 		</GameFilter>

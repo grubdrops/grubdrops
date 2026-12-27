@@ -36,8 +36,9 @@
 	}
 </script>
 
+<!-- Capture: an account drawer behind the dialog listens here too, and would close first. -->
 <svelte:window
-	onkeydown={(e) => {
+	onkeydowncapture={(e) => {
 		if (e.key !== 'Escape' || q === '' || e.defaultPrevented) return;
 		e.preventDefault();
 		clear();
