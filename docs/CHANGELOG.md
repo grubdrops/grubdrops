@@ -4,6 +4,10 @@ All notable changes to GrubDrops.
 
 ## [Unreleased]
 
+### Changed
+
+- **Easier long game lists** (#132). An account's games dialog shows the games it skips in their own section below the list. That dialog and the list editor have a name filter: each game keeps its number, Escape clears the filter before it closes the dialog, and dragging is off while some games are filtered out.
+
 ## [2.6.0] — 2026-12-23
 
 ### Added

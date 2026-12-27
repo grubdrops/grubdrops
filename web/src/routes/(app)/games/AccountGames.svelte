@@ -2,10 +2,11 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { api } from '$lib/app';
 	import type { Account, ListGame, SearchHit } from '$lib/api/types';
-	import { addGame, flip, gamesOn, hasGame, isLink, mineCount, sameList, sharedGames } from '$lib/account-games';
+	import { addGame, filterRows, flip, gamesOn, hasGame, isLink, mineCount, sameList, sharedGames, type ListRow } from '$lib/account-games';
 	import { linkErrorKey, matchParts, suggestions } from '$lib/games';
 	import { t } from '$lib/i18n/index.svelte';
 	import { getLive } from '$lib/live-context';
+	import GameFilter from './GameFilter.svelte';
 
 	/**
 	 * One account's games, shown in a dialog: the list it mines, the games of
@@ -25,6 +26,9 @@
 	// The select value; '' is the Shared list.
 	let listId = $state('');
 	let skip = $state<string[]>([]);
+	// The skips as loaded, shown apart. A toggled game keeps its place until the dialog is opened again.
+	let apart = $state<string[]>([]);
+	let filter = $state('');
 	let extra = $state<ListGame[]>([]);
 	let q = $state('');
 	let hits = $state<SearchHit[]>([]);
@@ -40,6 +44,9 @@
 
 	const shared = $derived(live.games ? sharedGames(live.games.games) : fetched);
 	const games = $derived(gamesOn(listId || null, shared, live.lists));
+	const rows = $derived(filterRows(games, filter));
+	const mainRows = $derived(rows.filter((r) => !apart.includes(r.g.id)));
+	const apartRows = $derived(rows.filter((r) => apart.includes(r.g.id)));
 	const sugg = $derived(suggestions(hits, q));
 	const count = $derived(mineCount(games, skip, extra));
 	const listName = $derived(listId ? (live.lists.find((l) => l.id === listId)?.name ?? '') : t('games.shared'));
@@ -61,6 +68,7 @@
 			saved = { listId: mine.list_id ?? '', skip: mine.skip, extra: mine.extra };
 			listId = saved.listId;
 			skip = [...mine.skip];
+			apart = [...mine.skip];
 			extra = [...mine.extra];
 			loaded = true;
 		} catch {
@@ -133,12 +141,33 @@
 	}
 </script>
 
+{#snippet list(rows: ListRow[])}
+	<ul class="gl">
+		{#each rows as { g, i } (g.id)}
+			{@const off = skip.includes(g.id)}
+			<li class:off>
+				<label class="chk">
+					<input type="checkbox" checked={!off} onchange={() => (skip = flip(skip, g.id))} />
+					<span class="n">{i + 1}</span>
+					<span class="nm">{g.name}</span>
+				</label>
+				{#if off && !apart.includes(g.id)}<span class="tag">{t('games.skipped')}</span>{/if}
+			</li>
+		{/each}
+	</ul>
+{/snippet}
+
 {#if loadFailed}
 	<p class="bad" role="alert">{t('accounts.games_load_failed')}</p>
 {:else if loaded}
 	<label class="row"
 		>{t('games.list_label')}
-		<select class="sel" bind:value={listId} onchange={() => (skip = [])}>
+		<select class="sel" bind:value={listId} 
+			onchange={() => {
+				skip = apart = [];
+				filter = '';
+			}}
+		>
 			<option value="">{t('games.shared')}</option>
 			{#each live.lists as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
 		</select>
@@ -147,19 +176,13 @@
 	{#if games.length === 0}
 		<p class="empty">{t('games.list_empty')}</p>
 	{:else}
-		<ul class="gl">
-			{#each games as g, i (g.id)}
-				{@const off = skip.includes(g.id)}
-				<li class:off>
-					<label class="chk">
-						<input type="checkbox" checked={!off} onchange={() => (skip = flip(skip, g.id))} />
-						<span class="n">{i + 1}</span>
-						<span class="nm">{g.name}</span>
-					</label>
-					{#if off}<span class="tag">{t('games.skipped')}</span>{/if}
-				</li>
-			{/each}
-		</ul>
+		<GameFilter bind:q={filter} shown={rows.length} total={games.length}>
+			{#if mainRows.length > 0}{@render list(mainRows)}{/if}
+			{#if apartRows.length > 0}
+				<h3 class="xh" class:first={mainRows.length === 0}>{t('games.skipped_h')}</h3>
+				{@render list(apartRows)}
+			{/if}
+		</GameFilter>
 	{/if}
 
 	<h3 class="xh">{t('games.extra_h')}</h3>
@@ -270,6 +293,9 @@
 		margin: 18px 0 4px;
 		font-size: 13px;
 		font-weight: 600;
+	}
+	.xh.first {
+		margin-top: 0;
 	}
 	.inp {
 		width: 100%;
