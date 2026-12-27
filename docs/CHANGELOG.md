@@ -4,6 +4,10 @@ All notable changes to GrubDrops.
 
 ## [Unreleased]
 
+### Added
+
+- **Drops for games I play.** Settings → Notifications has a Twitch and a Kick switch, both off by default, that alert you once when a game you play gets drops and isn't on your lists. Games come from a list you type and from Steam accounts, which need your own free Web API key and can each be linked to a Twitch and a Kick account. New: `/api/play-drops` and the webhook event `play_drops`.
+
 ## [2.6.0] — 2026-12-23
 
 ### Added

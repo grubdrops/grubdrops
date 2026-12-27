@@ -3,7 +3,7 @@
 	import { api } from '$lib/app';
 	import type { Game, ListGame, SearchHit } from '$lib/api/types';
 	import { hasGame } from '$lib/account-games';
-	import { addToLists } from '$lib/add-to-lists';
+	import { addToLists, tookIt } from '$lib/add-to-lists';
 	import AddToLists from '$lib/components/AddToLists.svelte';
 	import BoxArt from '$lib/components/BoxArt.svelte';
 	import CountdownToast from '$lib/components/CountdownToast.svelte';
@@ -210,7 +210,7 @@
 		dupe = r.dupe;
 		linkErr = r.linkErr;
 		failed = r.failed;
-		const done = [...(r.shared ? [t('games.shared_short')] : []), ...r.done];
+		const done = tookIt(r, t('games.shared_short'));
 		if (done.length > 0) {
 			addedMsg = t('games.added_to', { game: r.game.name, lists: done.join(', ') });
 			q = '';

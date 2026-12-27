@@ -52,6 +52,17 @@ type catalogData struct {
 // benefits. Use a Backend dedicated to catalog reads, since it rebinds the
 // details user id to s.
 func (b *Backend) Catalog(ctx context.Context, s platform.Session) ([]platform.Campaign, error) {
+	out, err := b.CatalogList(ctx, s)
+	if err != nil {
+		return nil, err
+	}
+	b.CatalogDetails(ctx, s, out)
+	return out, nil
+}
+
+// CatalogList is Catalog without rewards and channel allow-lists, for one
+// request instead of one per campaign.
+func (b *Backend) CatalogList(ctx context.Context, s platform.Session) ([]platform.Campaign, error) {
 	if s.ClientID == ClientTV {
 		return nil, ErrCatalogUnavailable
 	}
@@ -103,7 +114,12 @@ func (b *Backend) Catalog(ctx context.Context, s platform.Session) ([]platform.C
 			Kind:               "drop",
 		})
 	}
+	return out, nil
+}
 
+// CatalogDetails fills in the rewards and allow-lists of campaigns that
+// CatalogList gave for the same session.
+func (b *Backend) CatalogDetails(ctx context.Context, s platform.Session, out []platform.Campaign) {
 	jobs := make(chan int)
 	var wg sync.WaitGroup
 	for range catalogDetailWorkers {
@@ -130,7 +146,6 @@ func (b *Backend) Catalog(ctx context.Context, s platform.Session) ([]platform.C
 	}
 	close(jobs)
 	wg.Wait()
-	return out, nil
 }
 
 // catalogStatus maps a dashboard status to the Catalog one: "active",

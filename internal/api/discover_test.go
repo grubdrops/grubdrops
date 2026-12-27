@@ -301,9 +301,9 @@ func TestDiscover_UpcomingGoesLiveAtStart(t *testing.T) {
 
 func TestCampaignUpcoming_NoStartUsesStatus(t *testing.T) {
 	now := time.Now()
-	assert.True(t, campaignUpcoming(platform.Campaign{Status: "upcoming"}, now))
-	assert.False(t, campaignUpcoming(platform.Campaign{Status: "active"}, now))
-	assert.False(t, campaignUpcoming(platform.Campaign{Status: "upcoming", StartsAt: now.Add(-time.Second)}, now), "start passed")
+	assert.True(t, platform.Campaign{Status: "upcoming"}.Upcoming(now))
+	assert.False(t, platform.Campaign{Status: "active"}.Upcoming(now))
+	assert.False(t, platform.Campaign{Status: "upcoming", StartsAt: now.Add(-time.Second)}.Upcoming(now), "start passed")
 }
 
 func TestDiscover_HideAndUnhide(t *testing.T) {

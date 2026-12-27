@@ -40,7 +40,8 @@ export const BELL_TABS = ['all', 'claims', 'alerts'] as const;
 export type BellTab = (typeof BELL_TABS)[number];
 
 /**
- * Claims holds what the miner won, reward codes included; Alerts holds what needs fixing.
+ * Claims holds what the miner won, reward codes included; Alerts holds what needs fixing
+ * or adding.
  * A code is a reward, so it sits with claims and keeps its red row there.
  */
 const TAB_OF = {
@@ -52,7 +53,8 @@ const TAB_OF = {
 	auth: 'alerts',
 	auth_ok: 'alerts',
 	error: 'alerts',
-	canary: 'alerts'
+	canary: 'alerts',
+	play_drops: 'alerts'
 } as const satisfies Record<NotificationKind, Exclude<BellTab, 'all'>>;
 
 /** Whether a row shows under tab. A kind the UI doesn't know shows under Alerts. */
@@ -133,6 +135,8 @@ export function bellTarget(n: AppNotification): { href: string; external: boolea
 		case 'canary':
 		case 'error':
 			return { href: '/settings#health', external: false };
+		case 'play_drops':
+			return { href: '/discover', external: false };
 		default:
 			return { href: '/inventory', external: false };
 	}
@@ -147,7 +151,8 @@ const ICONS = {
 	canary: 'pulse',
 	reward_code: 'key',
 	reward_reminder: 'key',
-	daily_reward: 'gift'
+	daily_reward: 'gift',
+	play_drops: 'gift'
 } as const satisfies Record<NotificationKind, string>;
 
 /** The icon shown when a row has no image. */
@@ -187,6 +192,8 @@ export function bellLine(n: AppNotification): string {
 			return t('bell.reward_reminder', { reward: title });
 		case 'daily_reward':
 			return title ? t('bell.daily_reward', { reward: title }) : t('bell.daily_reward_any');
+		case 'play_drops':
+			return t('bell.play_drops', { game: title });
 		default:
 			return n.body ? t('bell.error', { msg: n.body }) : t('bell.error_any');
 	}

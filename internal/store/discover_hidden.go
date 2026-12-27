@@ -1,11 +1,13 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"sort"
 	"strings"
 
+	"github.com/grubdrops/grubdrops/internal/gameslug"
 	"github.com/grubdrops/grubdrops/internal/store/gen"
 )
 
@@ -17,6 +19,11 @@ const DiscoverHiddenPrefix = "discover_hidden:"
 type HiddenGame struct {
 	Key  string `json:"key"`
 	Name string `json:"name"`
+}
+
+// DiscoverKey is a game's group key on Discover, as the web's gameKey makes it.
+func DiscoverKey(game string) string {
+	return cmp.Or(gameslug.Slug(game), strings.ToLower(strings.Join(strings.Fields(game), " ")))
 }
 
 // ListDiscoverHidden returns the hidden games, A to Z by name.

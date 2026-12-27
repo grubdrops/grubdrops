@@ -11,6 +11,11 @@ export function gameSlug(name: string): string {
 	return out.replace(/-+$/, '');
 }
 
+/** The key a game groups under on Discover, and is hidden by. Mirrors Go store.DiscoverKey. */
+export function gameKey(name: string): string {
+	return gameSlug(name) || normName(name);
+}
+
 type ChosenName = Pick<Game, 'name' | 'slug'> & { twitch_name?: string };
 
 /** Name keys a chosen game answers to: its normalized name, slug and Twitch name. */
@@ -69,7 +74,7 @@ export function groupByGame(
 	const named = lists.map((l) => ({ name: l.name, keys: chosenKeys(l.games.map((g) => ({ name: g.name, slug: '' }))) }));
 	const byKey = new Map<string, DiscoverGroup>();
 	for (const c of campaigns) {
-		const key = gameSlug(c.game) || normName(c.game);
+		const key = gameKey(c.game);
 		if (!key) continue;
 		let g = byKey.get(key);
 		if (!g) {

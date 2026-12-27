@@ -295,6 +295,17 @@ func (l *GameLists) Mined(ctx context.Context, a gen.Account) ([]ChosenGame, err
 	return out, nil
 }
 
+// Listed returns every game on the account's lists: its list, or the shared
+// chosen list, with its skips, then its extras. A game can be there twice.
+func (l *GameLists) Listed(ctx context.Context, a gen.Account) ([]ChosenGame, error) {
+	base, err := baseGames(ctx, l.Q, a.ListID)
+	if err != nil {
+		return nil, err
+	}
+	extras, err := l.Extras(ctx, a.ID)
+	return append(base, extras...), err
+}
+
 // SetAccount puts the account on listID, or the shared list when listID is
 // not valid, and replaces its skips in one transaction. Skips of games not on
 // that list are dropped. A nil extra keeps the account's extras; otherwise

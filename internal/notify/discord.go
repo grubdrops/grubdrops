@@ -2,6 +2,7 @@ package notify
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -134,11 +135,7 @@ func buildEmbed(event Event, fields map[string]any) map[string]any {
 
 	// Rich path: a real drop event with game/drop context.
 	if game != "" || drop != "" {
-		if drop != "" {
-			embed["title"] = drop
-		} else {
-			embed["title"] = titleFor(event)
-		}
+		embed["title"] = cmp.Or(drop, str("title"), titleFor(event))
 		if game != "" {
 			name := game
 			if plat := platformLabel(str("platform")); plat != "" {
@@ -179,6 +176,9 @@ func buildEmbed(event Event, fields map[string]any) map[string]any {
 			add(label, fmt.Sprintf("`%d/%d min`\n%s", cur, req, progressBar(cur, req)), false)
 		}
 		if msg := str("msg"); msg != "" {
+			if event == EventPlayDrops {
+				msg = mdEscape(msg) // reward names, as the platform sent them
+			}
 			add("Detail", msg, false)
 		}
 		if len(ef) > 0 {
@@ -322,6 +322,8 @@ func titleFor(event Event) string {
 		return "Daily summary"
 	case EventRewardCode:
 		return "Reward code"
+	case EventPlayDrops:
+		return "New drops"
 	default:
 		return event
 	}

@@ -1,4 +1,4 @@
-import type { Account, GameList, ListGame } from '$lib/api/types';
+import type { Account, GameList, ListGame, Platform } from '$lib/api/types';
 import type { Api } from '$lib/api/client';
 import { addGame, hasGame, isLink, onList } from '$lib/account-games';
 import { dupePriority, linkErrorKey } from '$lib/games';
@@ -23,6 +23,15 @@ export function listOptions(lists: GameList[], accounts: Pick<Account, 'list_id'
 	];
 }
 
+/**
+ * The list to add a game to so that account mines it, or with an empty id any enabled account of the
+ * platform: Shared when one of them mines it, else the first one's named list.
+ */
+export function homeList(accounts: Pick<Account, 'id' | 'platform' | 'enabled' | 'list_id'>[], platform: Platform, account: string): string {
+	const fit = accounts.filter((a) => (account ? a.id === account : a.platform === platform && a.enabled));
+	return fit.some((a) => a.list_id === null) ? SHARED_ID : (fit[0]?.list_id ?? SHARED_ID);
+}
+
 export interface AddResult {
 	/** The game as the server knows it after the add. */
 	game: ListGame;
@@ -37,6 +46,11 @@ export interface AddResult {
 	linkErr: string | null;
 	/** An add failed for another reason; named lists were left alone. */
 	failed: boolean;
+}
+
+/** The names of the lists that took the game; shared is what the view calls Shared. */
+export function tookIt(r: AddResult, shared: string): string[] {
+	return r.shared ? [shared, ...r.done] : r.done;
 }
 
 /**

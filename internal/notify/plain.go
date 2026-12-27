@@ -66,7 +66,7 @@ func plainText(event Event, fields map[string]any) (title, body string) {
 		}
 		add("Detail", str("msg"))
 		// The drop leads, as on Discord and Telegram; an alert says what it is.
-		title := or(str("drop"), titleFor(event))
+		title := or(str("drop"), or(str("title"), titleFor(event)))
 		if IsAlert(event) && str("drop") != "" {
 			title = titleFor(event) + ": " + title
 		}

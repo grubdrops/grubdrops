@@ -102,6 +102,16 @@ type Campaign struct {
 	AllowedChannels []string
 }
 
+// Upcoming reports whether c has not started at now. The start time decides,
+// so a cached catalog turns a campaign live on time; with no start time the
+// platform's status does.
+func (c Campaign) Upcoming(now time.Time) bool {
+	if !c.StartsAt.IsZero() {
+		return c.StartsAt.After(now)
+	}
+	return c.Status == "upcoming"
+}
+
 type DropBenefit struct {
 	ID              string
 	CampaignID      string

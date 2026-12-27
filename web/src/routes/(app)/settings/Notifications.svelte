@@ -2,21 +2,24 @@
 	import { SECTION_LOOK } from '$lib/settings-look';
 	import { api } from '$lib/app';
 	import { ApiError } from '$lib/api/client';
-	import type { Settings, SettingsPatch } from '$lib/api/types';
+	import type { PlayDrops as PlayDropsState, Settings, SettingsPatch } from '$lib/api/types';
 	import { typed, type Autosave } from '$lib/autosave';
 	import { t } from '$lib/i18n/index.svelte';
 	import { isAvatarURL, isDiscordWebhook, isMentionID, isTelegramChat, isTelegramToken } from '$lib/settings';
 	import Icon from '$lib/components/Icon.svelte';
 	import NotifyService from './NotifyService.svelte';
+	import PlayDrops from './PlayDrops.svelte';
 	import SectionHead from './SectionHead.svelte';
 
 	let {
 		s,
+		play,
 		save,
 		errs,
 		auto
 	}: {
 		s: Settings;
+		play: PlayDropsState | null;
 		save: (key: string, p: SettingsPatch) => Promise<boolean>;
 		errs: Record<string, boolean>;
 		auto: Autosave;
@@ -462,6 +465,8 @@
 			</div>
 		{/each}
 	</div>
+
+	<PlayDrops initial={play} />
 
 	<details class="adv">
 		<summary>{t('settings.advanced')}</summary>

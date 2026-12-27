@@ -25,13 +25,14 @@ const (
 	KindRewardCode     = "reward_code"
 	KindRewardReminder = notify.FeedKindRewardReminder
 	KindDailyReward    = notify.FeedKindDailyReward
+	KindPlayDrops      = "play_drops"
 )
 
 // Records reports whether the feed keeps event. Progress, state, test and
 // summary events are noise in the feed.
 func Records(event notify.Event) bool {
 	switch event {
-	case notify.EventClaim, notify.EventError, notify.EventAuth, notify.EventCanary, notify.EventRewardCode:
+	case notify.EventClaim, notify.EventError, notify.EventAuth, notify.EventCanary, notify.EventRewardCode, notify.EventPlayDrops:
 		return true
 	}
 	return false
@@ -93,6 +94,10 @@ func FromEvent(event notify.Event, fields map[string]any) (it store.FeedItem, ok
 		it.Title = str("reward")
 		it.Game = str("reward_game")
 		it.Body = str("expires")
+	case notify.EventPlayDrops:
+		it.Kind = KindPlayDrops
+		it.Title = it.Game
+		it.Body = str("msg")
 	}
 	return it, true
 }
