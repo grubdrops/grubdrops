@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addGame, freeName, gamesOn, isLink, mineCount, moveItem, nameProblem, sameList } from './account-games';
+import { addGame, filterRows, freeName, gamesOn, isLink, mineCount, moveItem, nameProblem, sameList } from './account-games';
 
 describe('gamesOn', () => {
 	const shared = [{ id: 'g1', name: 'One' }];
@@ -86,5 +86,18 @@ describe('isLink', () => {
 		expect(isLink('kick.com/category/rust')).toBe(true);
 		expect(isLink('Rust')).toBe(false);
 		expect(isLink('Kick.com Simulator')).toBe(false);
+	});
+});
+
+describe('filterRows', () => {
+	const list = ['Rust', 'THE FINALS', 'Trust  Fall'].map((name, i) => ({ id: String(i), name }));
+	const at = (q: string) => filterRows(list, q).map((r) => r.i);
+	it('keeps the place in the full list, whatever the case', () => {
+		expect(at('RUST')).toEqual([0, 2]);
+		expect(at(' the finals ')).toEqual([1]);
+	});
+	it('keeps all for a blank filter and none without a match', () => {
+		expect(at('  ')).toEqual([0, 1, 2]);
+		expect(at('zelda')).toEqual([]);
 	});
 });

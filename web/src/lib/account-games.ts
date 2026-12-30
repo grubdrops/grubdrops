@@ -36,6 +36,18 @@ export function hasGame(list: ListGame[], g: ListGame): boolean {
 	return list.some((x) => (g.id !== '' && x.id === g.id) || nameKey(x.name) === k);
 }
 
+/** A game with its place in the full list. */
+export interface ListRow {
+	g: ListGame;
+	i: number;
+}
+
+/** The games whose name contains q, ignoring case, each with its index in list. A blank q keeps all. */
+export function filterRows(list: ListGame[], q: string): ListRow[] {
+	const k = nameKey(q);
+	return list.map((g, i) => ({ g, i })).filter((r) => nameKey(r.g.name).includes(k));
+}
+
 /** Appends g unless the list has it, by id or by name. Blank names are dropped. */
 export function addGame(list: ListGame[], g: ListGame): ListGame[] {
 	const name = g.name.trim();

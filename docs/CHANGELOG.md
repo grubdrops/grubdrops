@@ -11,6 +11,7 @@ All notable changes to GrubDrops.
 ### Changed
 
 - **Points watch list saves check the list version.** `GET` and `PUT /api/force-watch` return a `version`. A `PUT` that sends it back is refused with 409 `conflict` when the list changed since, for example from another tab or an import, so an old page no longer undoes that change. The Points page then reloads the list and says nothing was saved. A `PUT` without `version` saves as before.
+- **Easier long game lists** (#132). An account's games dialog shows the games it skips in their own section below the list. That dialog and the list editor have a name filter: each game keeps its number, Escape clears the filter before it closes the dialog, and dragging is off while some games are filtered out.
 
 ## [2.6.0] — 2026-12-23
 

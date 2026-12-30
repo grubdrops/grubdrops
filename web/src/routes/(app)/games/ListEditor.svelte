@@ -3,13 +3,14 @@
 	import { api } from '$lib/app';
 	import { ApiError } from '$lib/api/client';
 	import type { GameList, ListGame, SearchHit } from '$lib/api/types';
-	import { addGame, freeName, hasGame, isLink, nameProblem, onList, sameList, sharedGames } from '$lib/account-games';
+	import { addGame, filterRows, freeName, hasGame, isLink, nameProblem, onList, sameList, sharedGames } from '$lib/account-games';
 	import { reorder } from '$lib/drag';
 	import { linkErrorKey, matchParts, moveTarget, suggestions } from '$lib/games';
 	import { moveItem } from '$lib/upnext';
 	import Hint, { type HintExample } from '$lib/components/Hint.svelte';
 	import { t, tn } from '$lib/i18n/index.svelte';
 	import { getLive } from '$lib/live-context';
+	import GameFilter from './GameFilter.svelte';
 
 	/**
 	 * Editor for one named list, or a new one when list is null, shown in a
@@ -35,9 +36,11 @@
 	let failed = $state<string | null>(null);
 	let saving = $state(false);
 	let drag = $state<{ from: number; to: number } | null>(null);
-	const rows = $derived(drag ? moveItem(games, drag.from, drag.to) : games);
+	let filter = $state('');
+	const rows = $derived(filterRows(drag ? moveItem(games, drag.from, drag.to) : games, filter));
 	const dragOpts = {
-		enabled: () => !saving,
+		// A drag goes by position among the rows shown, so it needs them all.
+		enabled: () => !saving && rows.length === games.length,
 		onStart: (from: number) => (drag = { from, to: from }),
 		onMove: (to: number) => {
 			if (drag) drag.to = to;
@@ -71,6 +74,7 @@
 
 	function copy(from: ListGame[], label: string): void {
 		games = from.map((g) => ({ ...g }));
+		filter = '';
 		origin = t('games.origin_copied', { name: label });
 	}
 
@@ -101,6 +105,8 @@
 
 	function add(g: ListGame): void {
 		games = addGame(games, g);
+		// So the added game shows.
+		filter = '';
 		q = '';
 		hits = [];
 		seq++;
@@ -181,6 +187,7 @@
 		disabled={games.length === 0}
 		onclick={() => {
 			games = [];
+			filter = '';
 			origin = t('games.origin_cleared');
 		}}>{t('games.clear_all')}</button
 	>
@@ -190,36 +197,38 @@
 {#if games.length === 0}
 	<p class="empty">{t('accounts.games_empty')}</p>
 {:else}
-	<ol class="gl" use:reorder={dragOpts}>
-		{#each rows as g, i (g.id || `n:${g.name}`)}
-			<li class:dragging={drag !== null && games[drag.from] === g}>
-				<span class="n">{i + 1}</span>
-				<span class="nm">{g.name}</span>
-				<button type="button" class="mini" aria-label={t('accounts.move_up')} title={t('accounts.move_up')} disabled={i === 0} onclick={(e) => (games = moveItem(games, i, moveTarget(games.length, i, -1, e.shiftKey)))}>
-					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
-				</button>
-				<button
-					type="button"
-					class="mini"
-					aria-label={t('accounts.move_down')}
-					title={t('accounts.move_down')}
-					disabled={i === games.length - 1}
-					onclick={(e) => (games = moveItem(games, i, moveTarget(games.length, i, 1, e.shiftKey)))}
-				>
-					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-				</button>
-				<button
-					type="button"
-					class="mini"
-					aria-label={t('accounts.games_remove', { game: g.name })}
-					title={t('accounts.games_remove', { game: g.name })}
-					onclick={() => (games = games.filter((_, j) => j !== i))}
-				>
-					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
-				</button>
-			</li>
-		{/each}
-	</ol>
+	<GameFilter bind:q={filter} shown={rows.length} total={games.length}>
+		<ol class="gl" use:reorder={dragOpts}>
+			{#each rows as { g, i } (g.id || `n:${g.name}`)}
+				<li class:dragging={drag !== null && games[drag.from] === g}>
+					<span class="n">{i + 1}</span>
+					<span class="nm">{g.name}</span>
+					<button type="button" class="mini" aria-label={t('accounts.move_up')} title={t('accounts.move_up')} disabled={i === 0} onclick={(e) => (games = moveItem(games, i, moveTarget(games.length, i, -1, e.shiftKey)))}>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>
+					</button>
+					<button
+						type="button"
+						class="mini"
+						aria-label={t('accounts.move_down')}
+						title={t('accounts.move_down')}
+						disabled={i === games.length - 1}
+						onclick={(e) => (games = moveItem(games, i, moveTarget(games.length, i, 1, e.shiftKey)))}
+					>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+					</button>
+					<button
+						type="button"
+						class="mini"
+						aria-label={t('accounts.games_remove', { game: g.name })}
+						title={t('accounts.games_remove', { game: g.name })}
+						onclick={() => (games = games.filter((_, j) => j !== i))}
+					>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+					</button>
+				</li>
+			{/each}
+		</ol>
+	</GameFilter>
 {/if}
 <input
 	class="inp search"
@@ -348,7 +357,7 @@
 	}
 	.gl {
 		list-style: none;
-		margin: 12px 0 0;
+		margin: 0;
 		padding: 0;
 		border: 1px solid var(--border-soft);
 		border-radius: 8px;
