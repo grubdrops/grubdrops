@@ -317,6 +317,7 @@
   "force.live": "Live",
   "force.offline": "Offline",
   "force.save_failed": "Couldn't save. Reloaded the list.",
+  "force.save_conflict": "The list changed while you edited it (another tab or an import). Nothing was saved; the list is reloaded, try again.",
   "points.accounts": "Accounts",
   "points.order": "Points watch order",
   "points.watching": "Points watching · {who}",
@@ -1025,5 +1026,18 @@
   "oidc.full_guide": "Full guide",
   "settings.oidc_off": "OIDC not enabled",
   "settings.expand_advanced": "Expand advanced settings",
-  "settings.expand_advanced_sub": "Keeps every Advanced section open, so Ctrl+F finds them. This browser only."
+  "settings.expand_advanced_sub": "Keeps every Advanced section open, so Ctrl+F finds them. This browser only.",
+  "points.import_label": "Import followed channels",
+  "points.import_btn": "Import {name}'s follows",
+  "points.importing": "Importing…",
+  "points.import_sub": "Up to {max} followed channels, newest first on Twitch. Each one is checked every 2 minutes.",
+  "points.import_done.one": "Added {n} channel.",
+  "points.import_done.other": "Added {n} channels.",
+  "points.import_capped.one": "Added {n} channel. The import stops at {max} ticked channels for an account, so the rest are left out.",
+  "points.import_capped.other": "Added {n} channels. The import stops at {max} ticked channels for an account, so the rest are left out.",
+  "points.import_full": "This account already has {max} ticked channels, the import limit. Adding a channel by hand still works.",
+  "points.import_none": "Nothing to add: every followed channel is already ticked.",
+  "points.import_unsupported": "Can't read follows while Twitch runs in browser mode.",
+  "points.import_not_running": "Resume or log in to this account first.",
+  "points.import_failed": "Couldn't read the followed channels. Try again later."
 }

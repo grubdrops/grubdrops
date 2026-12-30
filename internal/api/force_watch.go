@@ -23,9 +23,15 @@ type forceChannelJSON struct {
 
 type forceWatchJSON struct {
 	Channels []forceChannelJSON `json:"channels"`
+	// Version names this state of the list; send it back on PUT.
+	Version string `json:"version"`
 }
 
 type forceWatchPut struct {
+	// Version is the list version the change was made on. When set and the
+	// list has changed since (another tab saved, or followed channels were
+	// imported), the save fails with 409 conflict. Empty skips the check.
+	Version  string `json:"version"`
 	Channels *[]struct {
 		Platform string   `json:"platform"`
 		Channel  string   `json:"channel"`
@@ -36,6 +42,7 @@ type forceWatchPut struct {
 func (s *server) routesForceWatch(r chi.Router) {
 	r.Get("/force-watch", s.getForceWatch)
 	r.Put("/force-watch", s.putForceWatch)
+	r.Post("/accounts/{id}/import-follows", s.importFollows)
 }
 
 // forceLive is the cached live state of one channel; nil = not checked yet.
@@ -75,7 +82,7 @@ func (s *server) snapshots() []runner.Snapshot {
 // forceView builds the force-watch list with live state and watchers.
 func (s *server) forceView(list []store.ForceChannel) forceWatchJSON {
 	watch := forceWatchers(s.snapshots())
-	out := forceWatchJSON{Channels: make([]forceChannelJSON, 0, len(list))}
+	out := forceWatchJSON{Channels: make([]forceChannelJSON, 0, len(list)), Version: store.ForceVersion(list)}
 	for _, c := range list {
 		accts := c.Accounts
 		if accts == nil {
@@ -130,7 +137,18 @@ func (s *server) putForceWatch(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	ctx := r.Context()
-	if err := s.d.ForceWatch.Set(ctx, list); err != nil {
+	s.d.ForceWatch.Edit.Lock()
+	before, err := s.d.ForceWatch.List(ctx)
+	if err == nil && body.Version != "" && body.Version != store.ForceVersion(before) {
+		s.d.ForceWatch.Edit.Unlock()
+		writeErr(w, http.StatusConflict, "conflict")
+		return
+	}
+	if err == nil {
+		err = s.d.ForceWatch.Set(ctx, list)
+	}
+	s.d.ForceWatch.Edit.Unlock()
+	if err != nil {
 		if errors.Is(err, store.ErrForceInvalid) {
 			writeErr(w, http.StatusBadRequest, "bad_request")
 			return
