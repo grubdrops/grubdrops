@@ -104,9 +104,19 @@ export interface Api {
 	markCollected(accountId: string, benefitId: string): Promise<Claim>;
 	removeClaim(accountId: string, benefitId: string): Promise<void>;
 	accounts(): Promise<Account[]>;
-	forceWatch(): Promise<{ channels: ForceChannel[] }>;
-	/** Replaces the whole list; its order is the rank. */
-	putForceWatch(channels: ForceChannelPut[]): Promise<{ channels: ForceChannel[] }>;
+	forceWatch(): Promise<{ channels: ForceChannel[]; version: string }>;
+	/**
+	 * Replaces the whole list; its order is the rank. version is the one the change was made on:
+	 * 409 conflict when the list changed since (another tab, an import). Without it there is no check.
+	 */
+	putForceWatch(channels: ForceChannelPut[], version?: string): Promise<{ channels: ForceChannel[]; version: string }>;
+	/**
+	 * Ticks the account on channels it follows and hasn't ticked, newest follow first, until it has `max`
+	 * ticked on its platform. `more`: followed channels were left out for that cap.
+	 */
+	importFollows(
+		id: string
+	): Promise<{ channels: ForceChannel[]; version: string; added: number; more: boolean; max: number }>;
 	addAccount(platform: Platform, name?: string): Promise<{ id: string }>;
 	renameAccount(id: string, name: string): Promise<void>;
 	setAccountOrder(ids: string[]): Promise<void>;
@@ -310,8 +320,12 @@ export function createClient(opts: ClientOpts): Api {
 		campaign: (platform, id) => get(`/api/campaigns/${enc(platform)}/${enc(id)}`),
 		accounts: () => get('/api/accounts'),
 		forceWatch: () => get('/api/force-watch'),
-		putForceWatch: (channels) =>
-			send('PUT', '/api/force-watch', { channels }) as Promise<{ channels: ForceChannel[] }>,
+		putForceWatch: (channels, version) =>
+			send('PUT', '/api/force-watch', version ? { version, channels } : { channels }) as Promise<{
+				channels: ForceChannel[];
+				version: string;
+			}>,
+		importFollows: (id) => post(`/api/accounts/${enc(id)}/import-follows`),
 		addAccount: (platform, name) => post('/api/accounts', name ? { platform, name } : { platform }),
 		markCollected: (accountId, benefitId) => post('/api/claims', { account_id: accountId, benefit_id: benefitId }),
 		removeClaim: (accountId, benefitId) =>

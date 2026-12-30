@@ -635,6 +635,7 @@ func run(ctx context.Context) error {
 		ForceWatch:     ro.force,
 		ForceLive:      func(plat, login string) *bool { return forceChecker.Peek(plat, login).Live },
 		ForceChanged:   ro.forceChanged,
+		ReadFollows:    ro.readFollows,
 		Points:         pointsBalances,
 		PointsEvery:    points.DefaultEvery,
 		PointsRefresh:  pointsRefresher.RefreshNow,

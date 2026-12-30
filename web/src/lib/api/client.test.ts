@@ -351,4 +351,16 @@ describe('client', () => {
 		expect(hdr(calls[1], 'Content-Type')).toBe('application/json');
 		expect(JSON.parse(calls[1].init.body as string)).toEqual({ channels: sent });
 	});
+	it('putForceWatch sends the list version when given', async () => {
+		const { api, calls } = setup([{ status: 409, body: '{"error":"conflict"}' }]);
+		const sent = [{ platform: 'twitch' as const, channel: 'keshaeuw', accounts: ['a1'] }];
+		await expect(api.putForceWatch(sent, 'v1')).rejects.toMatchObject({ status: 409, code: 'conflict' });
+		expect(JSON.parse(calls[0].init.body as string)).toEqual({ version: 'v1', channels: sent });
+	});
+	it('importFollows posts to the account', async () => {
+		const { api, calls } = setup([{ status: 200, body: '{"channels":[],"version":"v","added":0,"skipped":0,"max":30}' }]);
+		await expect(api.importFollows('a/1')).resolves.toMatchObject({ added: 0, max: 30 });
+		expect(calls[0].url).toContain('/api/accounts/a%2F1/import-follows');
+		expect(calls[0].init.method).toBe('POST');
+	});
 });

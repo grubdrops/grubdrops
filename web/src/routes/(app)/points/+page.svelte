@@ -10,7 +10,7 @@
 	import { reorder } from '$lib/drag';
 	import { toPut, watchingIds } from '$lib/force-watch';
 	import { formatInt, msToNextMinute, relTime } from '$lib/format';
-	import { t } from '$lib/i18n/index.svelte';
+	import { t, tn } from '$lib/i18n/index.svelte';
 	import { getLive } from '$lib/live-context';
 	import {
 		BAL_KEYS,
@@ -40,6 +40,8 @@
 	import { refreshLabel } from '$lib/cooldown';
 	import { createRefresh } from '$lib/refresh.svelte';
 	import AddChannel from './AddChannel.svelte';
+	import NewPill from '$lib/components/NewPill.svelte';
+	import Hint from '$lib/components/Hint.svelte';
 	import PointsModePicker from '$lib/components/PointsMode.svelte';
 
 	/**
@@ -95,6 +97,9 @@
 	let moved = $state<string | null>(null);
 	let arming = $state<string | null>(null);
 	let failed = $state(false);
+	let conflict = $state(false);
+	let importing = $state<string | null>(null);
+	let imported = $state<{ text: string; bad: boolean } | null>(null);
 	let modeErr = $state<Record<string, string>>({});
 
 	let flashTimer: ReturnType<typeof setTimeout> | undefined;
@@ -124,25 +129,65 @@
 		arming = null;
 		pending++;
 		const body = toPut(next, known);
-		const run = chain.then(() => api.putForceWatch(body));
+		conflict = false;
+		// The version is read when the save runs, so a queued save carries the one its predecessor got back.
+		const run = chain.then(() => api.putForceWatch(body, live.forceWatchVersion || undefined));
 		chain = run.catch(() => {});
 		try {
 			const r = await run;
+			live.forceWatchVersion = r.version;
 			if (pending === 1) {
 				live.forceWatch = r.channels;
 				failed = false;
 			}
-		} catch {
-			failed = true;
-			if (pending === 1) {
+		} catch (err) {
+			// 409: the list changed after this page loaded it (another tab, an import). Nothing was saved.
+			if ((err as { status?: number }).status === 409) conflict = true;
+			else failed = true;
+			if (pending === 1 || conflict) {
 				try {
-					live.forceWatch = (await api.forceWatch()).channels;
+					const fw = await api.forceWatch();
+					live.forceWatch = fw.channels;
+					live.forceWatchVersion = fw.version;
 				} catch {
 					/* the force_watch event refetches */
 				}
 			}
 		} finally {
 			pending--;
+		}
+	}
+
+	/** Ticks the account on channels it follows, once; waits for saves still running. */
+	async function importFollows(id: string): Promise<void> {
+		if (live.forceWatch === null || importing !== null) return;
+		importing = id;
+		imported = null;
+		try {
+			await chain;
+			const r = await api.importFollows(id);
+			live.forceWatch = r.channels;
+			live.forceWatchVersion = r.version;
+			const text =
+				r.added === 0
+					? r.more
+						? t('points.import_full', { max: r.max })
+						: t('points.import_none')
+					: r.more
+						? tn('points.import_capped', r.added, { max: r.max })
+						: tn('points.import_done', r.added);
+			imported = { text, bad: false };
+		} catch (err) {
+			const code = (err as { code?: string }).code;
+			const key =
+				code === 'unsupported'
+					? 'points.import_unsupported'
+					: code === 'not_running'
+						? 'points.import_not_running'
+						: 'points.import_failed';
+			imported = { text: t(key), bad: true };
+		} finally {
+			importing = null;
 		}
 	}
 
@@ -281,6 +326,7 @@
 
 	<h2 class="rh">{t('points.order')}</h2>
 	{#if failed}<p class="bad" role="alert">{t('force.save_failed')}</p>{/if}
+	{#if conflict}<p class="bad" role="alert">{t('force.save_conflict')}</p>{/if}
 	<ol use:reorder={dragOpts}>
 		{#each shown as c, i (chanKey(c))}
 			{@const k = chanKey(c)}
@@ -377,9 +423,37 @@
 	{#if hasPoints && rows.length}<p class="legend">{t('points.legend')}</p>{/if}
 
 	{#if live.forceWatch !== null}<AddChannel {tab} {list} label={LABEL} onadd={add} />{/if}
+
+	{#if live.forceWatch !== null && accts.length}
+		<div class="import">
+			<h2 class="rh">{t('points.import_label')}<NewPill since="2.7" /></h2>
+			<div class="import-row">
+				{#each accts as a (a.id)}
+					<button type="button" class="btn" disabled={importing !== null || !a.enabled || a.needs_login}
+						onclick={() => importFollows(a.id)}
+						>{importing === a.id ? t('points.importing') : t('points.import_btn', { name: a.name })}</button
+					>
+				{/each}
+			</div>
+			<Hint text={t('points.import_sub', { max: 30 })} />
+			{#if imported}<p class:bad={imported.bad} class="legend" role="status">{imported.text}</p>{/if}
+		</div>
+	{/if}
 </PageHead>
 
 <style>
+	.import {
+		margin-top: 16px;
+		max-width: 520px;
+	}
+	.import-row {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+	}
+	.legend.bad {
+		color: var(--red);
+	}
 	.refresh {
 		display: inline-flex;
 		align-items: center;
